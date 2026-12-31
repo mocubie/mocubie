@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Mocubie" Language="1033" Version="$(var.Version)"
+           Manufacturer="Mocubie" UpgradeCode="24A628ED-C43C-4A6D-8774-8EB7C85C2860">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Mocubie is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Mocubie.ico" SourceFile="$(var.Assets)\Mocubie.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Mocubie.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mocubie/mocubie" />
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="ExistingInstall" Root="HKCU" Key="Software\Mocubie"
+                      Name="InstallDir" Type="raw" Win64="yes" />
+    </Property>
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="CreateDesktopShortcut" Value="1" />
+    <Property Id="CreateStartMenuShortcut" Value="1" />
+    <UIRef Id="WixUI_InstallDir" />
+    <UI>
+      <!-- Route both Next and Back through the page with the shortcut options. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog"
+               Value="MocubieInstallDirDlg" Order="100">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog"
+               Value="MocubieInstallDirDlg" Order="100">NOT Installed</Publish>
+      <Dialog Id="MocubieInstallDirDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17"
+                 Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]">1</Publish>
+          <Publish Event="DoAction" Value="WixUIValidatePath">1</Publish>
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg">WIXUI_INSTALLDIR_VALID &lt;&gt; "1"</Publish>
+          <Publish Event="AddLocal" Value="DesktopShortcutFeature">CreateDesktopShortcut</Publish>
+          <Publish Event="Remove" Value="DesktopShortcutFeature">NOT CreateDesktopShortcut</Publish>
+          <Publish Event="AddLocal" Value="StartMenuShortcutFeature">CreateStartMenuShortcut</Publish>
+          <Publish Event="Remove" Value="StartMenuShortcutFeature">NOT CreateStartMenuShortcut</Publish>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg">WIXUI_INSTALLDIR_VALID = "1"</Publish>
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17"
+                 Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15"
+                 Transparent="yes" NoPrefix="yes" Text="!(loc.InstallDirDlgTitle)" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15"
+                 Transparent="yes" NoPrefix="yes" Text="!(loc.InstallDirDlgDescription)" />
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="FolderLabel" Type="Text" X="20" Y="70" Width="330" Height="16"
+                 NoPrefix="yes" Text="!(loc.InstallDirDlgFolderLabel)" />
+        <Control Id="Folder" Type="PathEdit" X="20" Y="90" Width="330" Height="18"
+                 Property="WIXUI_INSTALLDIR" Indirect="yes" />
+        <Control Id="ChangeFolder" Type="PushButton" X="20" Y="112" Width="70" Height="17" Text="!(loc.InstallDirDlgChange)">
+          <Publish Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]">1</Publish>
+          <Publish Event="SpawnDialog" Value="BrowseDlg">1</Publish>
+        </Control>
+        <Control Id="DesktopShortcut" Type="CheckBox" X="20" Y="150" Width="330" Height="18"
+                 Property="CreateDesktopShortcut" CheckBoxValue="1" Text="Create a &amp;desktop shortcut" />
+        <Control Id="StartMenuShortcut" Type="CheckBox" X="20" Y="170" Width="330" Height="18"
+                 Property="CreateStartMenuShortcut" CheckBoxValue="1" Text="Add [ProductName] to the &amp;Start menu" />
+      </Dialog>
+    </UI>
+    <Condition Message="Mocubie requires 64-bit Windows.">Installed OR VersionNT64</Condition>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="CB8F0E9A-7C45-4E76-A200-0419AC929418" Win64="yes">
+          <Shortcut Id="StartMenu" Name="Mocubie" Target="[INSTALLFOLDER]mocubie.exe"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Mocubie.ico" />
+          <RegistryValue Root="HKCU" Key="Software\Mocubie" Name="StartMenuShortcut"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="2827BEF5-7A35-44AC-8066-455AD599248D" Win64="yes">
+          <Shortcut Id="DesktopLink" Name="Mocubie" Target="[INSTALLFOLDER]mocubie.exe"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Mocubie.ico" />
+          <RegistryValue Root="HKCU" Key="Software\Mocubie" Name="DesktopShortcut"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="Programs" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Mocubie">
+            <Component Id="Desktop" Guid="D07EE198-9529-4529-A012-366ADFFD4AD5" Win64="yes">
+              <File Id="DesktopExe" Source="$(var.Payload)\mocubie.exe" />
+              <RegistryValue Root="HKCU" Key="Software\Mocubie" Name="InstallDir"
+                             Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+              <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+              <RemoveFolder Id="RemoveEmptyProgramsFolder" Directory="Programs" On="uninstall" />
+            </Component>
+            <Directory Id="BINDIR" Name="bin">
+              <Component Id="Console" Guid="191F64F7-BDEC-4A42-BABB-B64578C37E30" Win64="yes">
+                <File Id="ConsoleExe" Source="$(var.Payload)\bin\mocubie.exe" />
+                <Environment Id="CliPath" Name="PATH" Action="set" Part="last"
+                             System="no" Permanent="no" Value="[BINDIR]" />
+                <RegistryValue Root="HKCU" Key="Software\Mocubie" Name="CliDir"
+                               Type="string" Value="[BINDIR]" KeyPath="yes" />
+                <RemoveFolder Id="RemoveBinFolder" On="uninstall" />
+              </Component>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Mocubie" Title="Mocubie" Level="1">
+      <ComponentRef Id="Desktop" />
+      <ComponentRef Id="Console" />
+      <Feature Id="DesktopShortcutFeature" Title="Desktop shortcut" Level="1" Display="hidden">
+        <ComponentRef Id="DesktopShortcut" />
+      </Feature>
+      <Feature Id="StartMenuShortcutFeature" Title="Start menu shortcut" Level="1" Display="hidden">
+        <ComponentRef Id="StartMenuShortcut" />
+      </Feature>
+    </Feature>
+  </Product>
+</Wix>

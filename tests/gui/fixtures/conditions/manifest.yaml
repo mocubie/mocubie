@@ -1,0 +1,33 @@
+manifest: 1
+hostApi: "^0.1.0"
+id: org.example.gui-conditions
+name: Conditional fields
+version: "0.1.0"
+runtime: { type: python, version: ">=3.10" }
+apps:
+  inspect:
+    name: Inspect source
+    entry: inspect_source.py
+    inputs:
+      source:
+        type: [file, directory]
+        label: Source
+        required: true
+    params:
+      single:
+        type: boolean
+        label: Single file
+        when: { field: inputs.source, kind: file }
+      text:
+        type: boolean
+        label: Text options
+        when: { field: inputs.source, extension: TXT }
+      recursive:
+        type: boolean
+        label: Include subfolders
+        default: true
+        when: { field: inputs.source, kind: directory }
+      preserve:
+        type: boolean
+        label: Preserve structure
+        when: { field: params.recursive, equals: true }

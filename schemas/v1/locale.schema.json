@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mocubie package language resource v1",
+  "description": "Optional display text at logical declaration paths. The default locale file contains only messages. Validate the package to check paths and templates.",
+  "type": "object", "additionalProperties": false,
+  "properties": {
+    "name": {"$ref": "#/$defs/text"},
+    "description": {"$ref": "#/$defs/text"},
+    "tags": {"$ref": "#/$defs/tags"},
+    "apps": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/entry", "properties": {"group": false}}
+    },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "fields": {"$ref": "#/$defs/fields"},
+        "commands": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/entry", "properties": {"runLabel": false, "tags": false}}
+        }
+      }
+    },
+    "definitions": {"$ref": "#/$defs/fields"},
+    "dependencies": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {"name": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "programs": {
+      "type": "object", "propertyNames": {"pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {"label": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "docs": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {"title": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "messages": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/text"},
+      "description": "Messages for ctx.t(). Use {name} for parameters and {{ or }} for literal braces."
+    }
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+    "text": {"type": "string", "pattern": "\\S"},
+    "tags": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "entry": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "tags": {"$ref": "#/$defs/tags"},
+        "runLabel": {"$ref": "#/$defs/text"},
+        "group": {"$ref": "#/$defs/text"},
+        "inputs": {"$ref": "#/$defs/fields"},
+        "params": {"$ref": "#/$defs/fields"},
+        "outputs": {"$ref": "#/$defs/fields"},
+        "summary": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "properties": {
+              "label": {"$ref": "#/$defs/text"},
+              "unit": {"$ref": "#/$defs/text"}
+            }
+          }
+        }
+      }
+    },
+    "fields": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/field"}
+    },
+    "field": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "label": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "placeholder": {"$ref": "#/$defs/text"},
+        "group": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/text"},
+        "properties": {"$ref": "#/$defs/fields"},
+        "columns": {"$ref": "#/$defs/fields"},
+        "items": {"$ref": "#/$defs/field"},
+        "filters": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "type": "object", "required": ["name"], "additionalProperties": false,
+            "properties": {"name": {"$ref": "#/$defs/text"}}
+          }
+        },
+        "options": {
+          "description": "Labels by declared static option ID. Do not use submitted values or array positions.",
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/text"}
+        }
+      }
+    }
+  }
+}

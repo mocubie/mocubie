@@ -1,0 +1,29 @@
+[package]
+name = "mocubie-core"
+version.workspace = true
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+dirs = "6"
+dunce = "1"
+ignore = "0.4"
+jiff = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+tracing = "0.1"
+mocubie-manifest = { path = "../manifest" }
+mocubie-runner = { path = "../runner" }
+semver = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+sys-locale = "0.3.2"
+uuid = { version = "1", features = ["v4"] }
+walkdir = "2"
+zip = { version = "2.6", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

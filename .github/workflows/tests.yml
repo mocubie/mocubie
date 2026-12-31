@@ -1,0 +1,58 @@
+name: Full tests
+
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '17 2 * * *'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          package-manager-cache: false
+      - name: Fetch locked dependencies for the pinned Rust toolchain
+        run: |
+          rustup set profile minimal
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+      - name: Prepare Node.js, npm and uv-managed CPython before going offline
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node -e "if (typeof require('node:module').registerHooks !== 'function') process.exit(1)"
+          npm.cmd --version
+          $tools = Join-Path $env:RUNNER_TEMP 'test-tools'
+          python -m venv $tools
+          & "$tools\Scripts\python.exe" -m pip install --only-binary=:all: uv==0.8.13
+          $uv = "$tools\Scripts\uv.exe"
+          & $uv python install 3.12
+          $python = & $uv python find --managed-python 3.12 --offline
+          & $python --version
+          "MOCUBIE_TEST_NODE=$((Get-Command node.exe).Source)" >> $env:GITHUB_ENV
+          "MOCUBIE_TEST_UV=$uv" >> $env:GITHUB_ENV
+          "MOCUBIE_TEST_PYTHON=$python" >> $env:GITHUB_ENV
+          "MOCUBIE_HOME=$env:RUNNER_TEMP\test-library" >> $env:GITHUB_ENV
+      - name: Run all workspace targets, including runtime and stress tests
+        env:
+          UV_OFFLINE: '1'
+          UV_PYTHON_DOWNLOADS: never
+          npm_config_offline: 'true'
+          npm_config_ignore_scripts: 'false'
+          HF_HUB_OFFLINE: '1'
+        run: cargo test --locked --offline --release --target x86_64-pc-windows-msvc --workspace --all-targets -- --include-ignored --test-threads=1
+      - name: Run documentation tests
+        run: cargo test --locked --offline --release --target x86_64-pc-windows-msvc --workspace --doc
+      - name: Verify the console subsystem without desktop features
+        run: cargo test --locked --offline --release --target x86_64-pc-windows-msvc -p mocubie --no-default-features --test windows_entry

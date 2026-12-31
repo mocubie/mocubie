@@ -1,0 +1,33 @@
+[package]
+name = "mocubie-desktop"
+version.workspace = true
+edition = "2024"
+
+[features]
+gui-test = []
+
+[dependencies]
+anyhow = "1"
+gpui-kit = "=1.1.0"
+jiff = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+mocubie-core = { path = "../core" }
+mocubie-manifest = { path = "../manifest" }
+smol = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = { version = "0.6", features = ["std"] }
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_IO",
+    "Win32_System_Pipes", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

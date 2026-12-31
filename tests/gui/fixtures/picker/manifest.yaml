@@ -1,0 +1,31 @@
+manifest: 1
+hostApi: "^0.1.0"
+id: org.example.gui-picker
+name: GUI test fixtures
+version: "0.1.0"
+runtime: { type: python, version: ">=3.10" }
+apps:
+  inspect:
+    name: Inspect files
+    entry: inspect_files.py
+    inputs:
+      sources:
+        type: [file, directory]
+        multiple: true
+        required: true
+        label: Sources
+        placeholder: Select sources
+    params:
+      destination:
+        type: directory
+        mode: save
+        label: Output folder
+      recursive:
+        type: boolean
+        label: Include subfolders
+        default: true
+  icons:
+    name: Inspect media
+    entry: inspect_files.py
+    inputs:
+      sources: { type: [file, directory], multiple: true, required: true, label: Sources }

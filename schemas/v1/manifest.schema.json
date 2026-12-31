@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mocubie package manifest v1",
+  "description": "Local package metadata. All resource paths are relative to the package root.",
+  "type": "object",
+  "required": ["manifest", "hostApi", "id", "name", "version", "runtime", "apps"],
+  "dependentRequired": {"locales": ["defaultLocale"]},
+  "additionalProperties": false,
+  "properties": {
+    "manifest": {"const": 1, "description": "Manifest format version."},
+    "hostApi": {"$ref": "#/$defs/range", "description": "Supported Host API versions."},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$", "description": "Stable reverse-domain package ID."},
+    "name": {"$ref": "#/$defs/text"},
+    "description": {"$ref": "#/$defs/text"},
+    "version": {"type": "string", "description": "Semantic version of the package."},
+    "defaultLocale": {"$ref": "#/$defs/locale", "description": "Original language of the display strings and default messages."},
+    "locales": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/locale"},
+      "additionalProperties": {"$ref": "#/$defs/path"},
+      "description": "Explicit language tags and relative paths to locale.schema.json resources.",
+      "examples": [{"en": "locales/en.yaml", "zh-CN": "locales/zh-CN.yaml"}]
+    },
+    "icon": {"$ref": "#/$defs/path"},
+    "author": {"$ref": "#/$defs/string"},
+    "category": {"$ref": "#/$defs/string"},
+    "tags": {"$ref": "#/$defs/strings"},
+    "platforms": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["os"], "additionalProperties": false,
+        "properties": {
+          "os": {"enum": ["windows", "macos", "linux"]},
+          "arch": {"$ref": "#/$defs/strings", "minItems": 1}
+        }
+      }
+    },
+    "runtime": {
+      "type": "object", "required": ["type", "version"], "additionalProperties": false,
+      "properties": {
+        "type": {"enum": ["python", "nodejs"]},
+        "version": {"$ref": "#/$defs/range"}
+      }
+    },
+    "dependencies": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "description": "Explicit dependency groups replace automatic discovery.",
+      "additionalProperties": {
+        "type": "object", "required": ["file"], "additionalProperties": false,
+        "properties": {
+          "file": {"$ref": "#/$defs/path"},
+          "name": {"$ref": "#/$defs/text"},
+          "optional": {"type": "boolean", "default": false},
+          "estimatedDownloadBytes": {"type": "integer", "minimum": 0, "maximum": 9007199254740991, "description": "Approximate compressed bytes for this dependency group before cache reuse, excluding Python and model weights."},
+          "exclusive": {"$ref": "#/$defs/id"}
+        }
+      }
+    },
+    "programs": {
+      "type": "object", "propertyNames": {"pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "label": {"$ref": "#/$defs/text", "description": "Program display name. Defaults to the program ID."},
+          "setting": {"$ref": "#/$defs/id"},
+          "siblingOf": {"$ref": "#/$defs/string"},
+          "optional": {"type": "boolean", "default": false}
+        }
+      }
+    },
+    "settings": {
+      "if": {"required": ["source"]},
+      "then": {"$ref": "#/$defs/source"},
+      "else": {"$ref": "#/$defs/settings"}
+    },
+    "definitions": {
+      "if": {"required": ["source"], "properties": {"source": {"type": "string"}}},
+      "then": {"$ref": "#/$defs/source"},
+      "else": {"$ref": "#/$defs/definitions"}
+    },
+    "apps": {
+      "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/id"},
+      "description": "Each application is addressed as package-id/app-id.",
+      "additionalProperties": {
+        "if": {"required": ["source"]},
+        "then": {"$ref": "#/$defs/source"},
+        "else": {"$ref": "#/$defs/app"}
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["title", "path"], "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "locale": {"$ref": "#/$defs/locale"},
+          "title": {"$ref": "#/$defs/text"},
+          "path": {"$ref": "#/$defs/path"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "string": {"type": "string", "minLength": 1},
+    "strings": {"type": "array", "items": {"$ref": "#/$defs/string"}, "uniqueItems": true},
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
+    "path": {"$ref": "#/$defs/string", "description": "Relative path within this package."},
+    "range": {"$ref": "#/$defs/string", "examples": ["^0.1.0", ">=3.10 <4", ">=22.15.0"]},
+    "locale": {"type": "string", "pattern": "^[a-zA-Z]{1,8}(-[a-zA-Z0-9]{1,8})*$", "description": "BCP 47 language tag. Matching is case insensitive."},
+    "text": {"type": "string", "pattern": "\\S", "description": "Complete display text in the package's default language."},
+    "help": {
+      "type": "object", "required": ["doc"], "additionalProperties": false,
+      "description": "Open a declared package document at its start or at an explicit heading anchor.",
+      "properties": {
+        "doc": {"$ref": "#/$defs/id", "description": "Case-sensitive ID of a package document."},
+        "anchor": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_-]*$", "description": "Stable heading ID without a leading #."}
+      },
+      "examples": [{"doc": "guide", "anchor": "convert-crf"}]
+    },
+    "source": {
+      "type": "object", "required": ["source"], "additionalProperties": false,
+      "properties": {"source": {"$ref": "#/$defs/path"}}
+    },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "fields": {"$ref": "#/$defs/fields"},
+        "commands": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/command"}
+        }
+      }
+    },
+    "definitions": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/fieldSpec", "required": ["type"], "not": {"required": ["ref"]}}
+    },
+    "app": {
+      "$ref": "#/$defs/entry",
+      "properties": {"group": false, "confirm": false}
+    },
+    "command": {
+      "$ref": "#/$defs/entry",
+      "properties": {"icon": false, "tags": false, "runLabel": false, "formLayout": false, "batch": false, "help": false}
+    },
+    "entry": {
+      "type": "object", "required": ["name", "entry"], "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "icon": {"$ref": "#/$defs/path"},
+        "tags": {"$ref": "#/$defs/strings"},
+        "entry": {"$ref": "#/$defs/path", "description": "Script exporting main(ctx)."},
+        "runLabel": {"$ref": "#/$defs/text", "description": "Primary button label before the first run."},
+        "formLayout": {"type": "string", "enum": ["split", "sidebar"], "default": "split", "description": "The split layout puts inputs and save destinations on the right. The sidebar layout puts all fields on the left, leaving the right pane for results."},
+        "help": {"$ref": "#/$defs/help"},
+        "group": {"$ref": "#/$defs/text"},
+        "confirm": {"type": "boolean"},
+        "batch": {
+          "type": "object", "additionalProperties": false, "required": ["input"],
+          "description": "Run main once per selected file in a single process.",
+          "properties": {
+            "input": {"type": "string", "pattern": "^inputs\\.[A-Za-z][A-Za-z0-9_]*$", "description": "One required single file input."},
+            "outputDir": {"type": "string", "pattern": "^params\\.[A-Za-z][A-Za-z0-9_]*$", "description": "Save directory in which to preserve relative paths."}
+          }
+        },
+        "usesSettings": {"$ref": "#/$defs/strings", "description": "Only these package settings are injected."},
+        "usesPrograms": {"$ref": "#/$defs/strings"},
+        "resources": {
+          "type": "object", "required": ["gpu"], "additionalProperties": false,
+          "description": "Reserve a GPU slot for this entry unconditionally or when a static condition matches. Omit for CPU-only work.",
+          "properties": {
+            "gpu": {
+              "oneOf": [{"const": true}, {"$ref": "#/$defs/condition"}],
+              "examples": [true, {"field": "params.device", "in": ["auto", "cuda"]}]
+            }
+          }
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "#/$defs/id"},
+              {
+                "type": "object", "required": ["group"], "additionalProperties": false,
+                "properties": {"group": {"$ref": "#/$defs/id"}, "when": {"$ref": "#/$defs/condition"}}
+              }
+            ]
+          }
+        },
+        "inputs": {"$ref": "#/$defs/fields"},
+        "params": {"$ref": "#/$defs/fields"},
+        "outputs": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/fieldSpec", "properties": {"help": false}}
+        },
+        "summary": {
+          "description": "Display metadata for ctx.summary scalar values. The four batch counters belong to the host.",
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/id", "not": {"enum": ["total", "succeeded", "failed", "skipped"]}},
+          "additionalProperties": {
+            "type": "object", "required": ["label"], "additionalProperties": false,
+            "not": {"required": ["unit", "format"]},
+            "properties": {
+              "label": {"$ref": "#/$defs/text"},
+              "unit": {"$ref": "#/$defs/text", "description": "Localized numeric suffix."},
+              "format": {"enum": ["bytes", "durationMs"]},
+              "warnIfPositive": {"type": "boolean", "default": false}
+            }
+          }
+        },
+        "validate": {"$ref": "#/$defs/path"},
+        "timeoutSeconds": {"type": "integer", "minimum": 0, "default": 0}
+      }
+    },
+    "fields": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/field"}
+    },
+    "dataFields": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/field", "properties": {"help": false}}
+    },
+    "field": {
+      "$ref": "#/$defs/fieldSpec",
+      "properties": {"clickAction": false}
+    },
+    "fieldSpec": {
+      "type": "object", "additionalProperties": false,
+      "anyOf": [{"required": ["type"]}, {"required": ["ref"]}],
+      "if": {"required": ["clickAction"]},
+      "then": {
+        "properties": {
+          "type": {"enum": ["file", "directory", ["file", "directory"]]}
+        }
+      },
+      "properties": {
+        "ref": {"$ref": "#/$defs/id", "description": "Inherit a package definition. Local attributes replace inherited attributes."},
+        "help": {"$ref": "#/$defs/help"},
+        "type": {
+          "oneOf": [
+            {"enum": ["string", "integer", "number", "boolean", "file", "directory", "object", "array", "json", "url", "table"]},
+            {"const": ["file", "directory"]}
+          ]
+        },
+        "label": {"$ref": "#/$defs/text"},
+        "description": {"$ref": "#/$defs/text"},
+        "placeholder": {"$ref": "#/$defs/text"},
+        "group": {"$ref": "#/$defs/text"},
+        "unit": {"$ref": "#/$defs/text"},
+        "advanced": {"type": "boolean"},
+        "required": {"type": "boolean"},
+        "multiple": {"type": "boolean"},
+        "uniqueItems": {"type": "boolean"},
+        "nullable": {"type": "boolean"},
+        "secret": {"type": "boolean", "description": "Sensitive string. Never prefill a secret."},
+        "remember": {"type": "boolean", "description": "Set to false to exclude the field from presets and automatic memory. Paths require explicit opt-in when saving a preset and are never remembered automatically."},
+        "min": {"type": "number"},
+        "max": {"type": "number"},
+        "minItems": {"type": "integer", "minimum": 0},
+        "maxItems": {"type": "integer", "minimum": 0},
+        "minLength": {"type": "integer", "minimum": 0},
+        "maxLength": {"type": "integer", "minimum": 0},
+        "pattern": {"type": "string"},
+        "default": {},
+        "const": {},
+        "control": {"enum": ["multiline", "radio", "tags", "json"]},
+        "clickAction": {
+          "enum": ["reveal", "open"], "default": "reveal",
+          "description": "Primary click for file and directory outputs, including each item in a list and links in output tables. Reveal the item in the file manager (default) or open it with the system default app."
+        },
+        "mode": {"const": "save"},
+        "extensions": {"$ref": "#/$defs/strings", "minItems": 1},
+        "filters": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["name", "extensions"], "additionalProperties": false,
+            "properties": {
+              "id": {"$ref": "#/$defs/id", "description": "Stable, field-local identifier for translating the group name."},
+              "name": {"$ref": "#/$defs/text"},
+              "extensions": {"$ref": "#/$defs/strings", "minItems": 1}
+            }
+          }
+        },
+        "properties": {"$ref": "#/$defs/dataFields"},
+        "additionalProperties": {"type": "boolean"},
+        "items": {"$ref": "#/$defs/field", "properties": {"help": false}},
+        "columns": {
+          "type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {
+            "$ref": "#/$defs/fieldSpec",
+            "properties": {"help": false, "multiple": {"const": false}}
+          }
+        },
+        "options": {"$ref": "#/$defs/options"},
+        "derive": {"$ref": "#/$defs/derive"},
+        "when": {"$ref": "#/$defs/condition"}
+      }
+    },
+    "derive": {
+      "type": "object", "required": ["provider"], "additionalProperties": false,
+      "properties": {
+        "provider": {"$ref": "#/$defs/path"},
+        "dependsOn": {"$ref": "#/$defs/strings"}
+      }
+    },
+    "staticOptions": {
+      "type": "array",
+      "description": "Ordered choices. IDs are unique within a field. Only the typed value is submitted.",
+      "items": {
+        "type": "object", "required": ["id", "value"], "additionalProperties": false,
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "value": {"description": "A unique value matching the field's item type."},
+          "label": {"$ref": "#/$defs/text", "description": "Defaults to the text representation of value."}
+        }
+      }
+    },
+    "options": {
+      "if": {"type": "array"},
+      "then": {"$ref": "#/$defs/staticOptions"},
+      "else": {"oneOf": [
+        {"$ref": "#/$defs/source"},
+        {
+          "type": "object", "required": ["provider"], "additionalProperties": false,
+          "properties": {
+            "provider": {"$ref": "#/$defs/path"},
+            "dependsOn": {"$ref": "#/$defs/strings"},
+            "autoSelect": {"const": "first"},
+            "hideIfSingle": {"type": "boolean"}
+          }
+        }
+      ]}
+    },
+    "condition": {
+      "type": "object", "additionalProperties": false,
+      "oneOf": [
+        {"required": ["all"], "maxProperties": 1},
+        {"required": ["any"], "maxProperties": 1},
+        {"required": ["not"], "maxProperties": 1},
+        {
+          "required": ["field"], "minProperties": 2, "maxProperties": 2,
+          "properties": {"all": false, "any": false, "not": false}
+        }
+      ],
+      "properties": {
+        "all": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}},
+        "any": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/condition"}},
+        "not": {"$ref": "#/$defs/condition"},
+        "field": {"type": "string", "pattern": "^(inputs|params|settings)\\.[A-Za-z][A-Za-z0-9_]*$"},
+        "equals": {}, "notEquals": {}, "in": {"type": "array"},
+        "gt": {"type": "number"}, "gte": {"type": "number"}, "lt": {"type": "number"}, "lte": {"type": "number"},
+        "exists": {"type": "boolean"}, "isNull": {"type": "boolean"}, "empty": {"type": "boolean"},
+        "contains": {}, "containsAny": {"type": "array"}, "containsAll": {"type": "array"},
+        "kind": {"enum": ["file", "directory", "batch"]}, "extension": {"$ref": "#/$defs/string"},
+        "anyExtension": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-zA-Z0-9]+$"}, "description": "A file in a multiple-file input has one of these extensions, ignoring case."}
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+# Keep the driver and GPUI's test dependencies out of the application workspace.
+[workspace]
+resolver = "3"
+
+[package]
+name = "mocubie-gui-test"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+gpui-kit = { version = "=1.1.0", features = ["driver"] }
+mocubie-core = { path = "../../crates/core" }
+mocubie-desktop = { path = "../../crates/desktop", features = ["gui-test"] }
+serde_json = "1"
+
+[profile.dev]
+debug = 0

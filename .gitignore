@@ -1,0 +1,5 @@
+/target/
+/tests/gui/target/
+/.mocubie/
+*.zip
+__pycache__/

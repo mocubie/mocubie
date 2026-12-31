@@ -1,0 +1,30 @@
+manifest: 1
+hostApi: "^0.1.0"
+id: org.example.gui-results
+name: Results fixture
+version: "0.1.0"
+runtime: { type: python, version: ">=3.10" }
+apps:
+  download:
+    name: Subtitle OCR
+    entry: report.py
+  recognize:
+    name: Subtitle OCR
+    entry: report.py
+  progress:
+    name: Process documents
+    entry: report.py
+    params:
+      recursive: { type: boolean, label: Include subfolders, default: true }
+  report:
+    name: Generate report
+    entry: report.py
+    outputs:
+      report: { type: file, label: Report, clickAction: open }
+      list: { type: file, label: Files, multiple: true }
+      rows:
+        type: table
+        label: Documents
+        columns:
+          file: { type: file, label: File, clickAction: open }
+          note: { type: string, label: Note }

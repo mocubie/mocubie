@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mocubie v1 settings",
+  "$ref": "manifest.schema.json#/$defs/settings"
+}

@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+
+[package]
+name = "mocubie"
+version.workspace = true
+edition = "2024"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:mocubie-desktop", "dep:embed-resource"]
+
+[build-dependencies]
+embed-resource = { version = "3", optional = true }
+
+[dependencies]
+anyhow = "1"
+mocubie-core = { path = "crates/core" }
+mocubie-desktop = { path = "crates/desktop", optional = true }
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.dev]
+debug = 0
