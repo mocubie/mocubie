@@ -713,10 +713,7 @@ impl Logs {
                     .tooltip(t("Export visible logs"))
                     .on_click(cx.listener(|s, _, _, cx| {
                         let body = s.selected_text(cx);
-                        let dialog = cx.prompt_for_new_path(
-                            &std::env::current_dir().unwrap_or_default(),
-                            Some("mocubie.log"),
-                        );
+                        let dialog = cx.prompt_for_new_path(&save_directory(), Some("mocubie.log"));
                         cx.spawn(async move |weak, cx| {
                             let result: anyhow::Result<()> = async {
                                 if let Some(path) = dialog.await?? {

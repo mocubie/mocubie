@@ -4,6 +4,8 @@
 
 Press **F1** in the desktop library, package manager or settings to open the offline manual. Use **Ctrl+F** to search across all six chapters. The viewer follows the desktop language and uses English when a translation is unavailable. In an app, **F1** opens its own help when provided.
 
+On macOS, use **⌘** for the **Ctrl** shortcuts in these files. **⌘Y** opens Task center, **⌘H** hides the application and **⌘[** goes back. The built-in manual shows the shortcuts for your platform.
+
 | Chapter | English | Simplified Chinese |
 | --- | --- | --- |
 | 1 | [Getting started](user/getting-started.md) | [Getting started](user/getting-started.zh-CN.md) |
@@ -25,4 +27,5 @@ The optional [mocubie-dev skill](https://github.com/mocubie/mocubie-skills) give
 - [Local diagnostics](logging.md) explains log locations, privacy, rotation and retention.
 - [Package recovery](recovery.md) covers integrity checks, repair and interrupted transactions.
 - [Build and contribute](contributing/README.md) explains the project layout, toolchain and verification steps.
-- [Release the Windows installer](contributing/releasing.md) covers host version changes, MSI verification and publishing from a Git tag.
+- [macOS](contributing/README.md#macos) covers building, running and checking a local app bundle.
+- [Release the desktop installers](contributing/releasing.md) covers host version changes, MSI and DMG verification and publishing from a Git tag.

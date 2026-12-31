@@ -14,7 +14,17 @@ Under **General**, you can also turn task completion notifications and run histo
 
 **Appearance → Theme** defaults to **Follow system**. Mocubie switches automatically when the system changes between light and dark modes. Choose **Light** or **Dark** to keep a fixed theme.
 
-Under **Appearance**, you can also choose an accent color or reduce motion. On Windows, **Acrylic background** adds a translucent blur to the window. It is off by default.
+Under **Appearance**, you can also choose an accent color or reduce motion.
+
+On macOS, choose **Appearance → Background material** to change the window background.
+
+- **Opaque** gives the window a solid background. This is the default.
+- **Frosted glass** blurs what you see through the window.
+- **Liquid Glass** adds a glass effect to controls at the top of the window. It requires macOS 26 or later. If you open a library with this setting on an earlier version of macOS, Mocubie uses **Frosted glass**.
+
+If you enable **Reduce transparency** in macOS Accessibility settings, Mocubie uses an opaque background and keeps your material preference.
+
+On Windows, **Acrylic background** adds a translucent blur to the window. It is off by default.
 
 ## Set up local tools {#local-tools}
 
@@ -22,6 +32,8 @@ Open **Environment → Local tools** to check the detected versions. Hover over 
 
 - For Python apps, install **uv**. It obtains a compatible Python version and prepares a separate environment for each package.
 - For Node.js apps, install **Node.js** 22.15.0 or later. On the 23.x line, use at least 23.5.0. Packages may have additional version requirements. Packages with npm dependencies also need npm.
+
+On macOS, an app opened from Finder can see different tools from a terminal. Mocubie checks the standard Homebrew locations and the default Node.js version under `~/.nvm`. For other installations, use `command -v uv` or `command -v node` in a terminal to locate the executable.
 
 If detection fails or finds the wrong copy, select the executable and choose **Save settings**. Clear the path and save to restore automatic detection. Expand **Package environments** to check which interpreter an installed package uses. Hover over its row to see the package ID and location.
 
@@ -33,7 +45,7 @@ The values apply to new desktop and CLI requests in this library, including deve
 
 Use letters, digits and underscores in names. Start with a letter or underscore. Enter values literally, without shell quotes or a leading `NAME=`. To restore the inherited value, remove the row and save. An empty value keeps the override in place.
 
-**All apps can read these values.** Keep private credentials in the relevant package settings. On Windows, Mocubie masks and protects recognized credentials such as proxy URLs with a username and password. Other values are stored as text.
+**All apps can read these values.** Keep private credentials in the relevant package settings. Mocubie masks recognized credentials such as proxy URLs with a username and password. It encrypts them using Windows user protection or a key in your macOS Keychain. Other values are stored as text. On macOS, keep the Mocubie key in Keychain to retain access to saved credentials.
 
 ## Move a library {#move-library}
 

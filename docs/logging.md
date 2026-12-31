@@ -2,13 +2,13 @@
 
 ## Find a run
 
-Open the task center with Ctrl+H and select **History**. The log icon opens a read-only snapshot of a completed or interrupted run. Search by message, local time or UTC timestamp, choose a severity, and copy or export the filtered rows. Times in the viewer follow the local time zone. The original file and exports keep the full UTC timestamps. A missing file can mean logging was disabled, no event reached the saved level, the run predates logging, or the file was removed.
+Open the task center with Ctrl+H (⌘Y on macOS) and select **History**. The log icon opens a read-only snapshot of a completed or interrupted run. Search by message, local time or UTC timestamp, choose a severity, and copy or export the filtered rows. Times in the viewer follow the local time zone. The original file and exports keep the full UTC timestamps. A missing file can mean logging was disabled, no event reached the saved level, the run predates logging, or the file was removed.
 
-The live Ctrl+J console follows the active app. Clearing its display leaves saved logs intact. Clearing history removes the links in the task center but leaves log files intact. Clearing disk logs keeps history, exported copies and application output files. Turning off history leaves disk logging enabled until you change the log level. An active run can keep writing after a cleanup.
+The live Ctrl+J console (⌘J on macOS) follows the active app. Clearing its display leaves saved logs intact. Clearing history removes the links in the task center but leaves log files intact. Clearing disk logs keeps history, exported copies and application output files. Turning off history leaves disk logging enabled until you change the log level. An active run can keep writing after a cleanup.
 
 ## Files and retention
 
-Use **Settings → Logs** to inspect usage, open the folder, refresh the count, clear inactive logs or save a new policy. The Windows default is `%LOCALAPPDATA%\Mocubie\logs`. A portable library uses `MOCUBIE_HOME\logs`. The log folder stays at this location across storage switches and migrations so startup failures can be diagnosed with the selected drive offline. The policy lives in `logging.json` beside `storage.json`.
+Use **Settings → Logs** to inspect usage, open the folder, refresh the count, clear inactive logs or save a new policy. The defaults are `%LOCALAPPDATA%\Mocubie\logs` on Windows and `~/Library/Application Support/Mocubie/logs` on macOS. A portable library uses the `logs` directory under `MOCUBIE_HOME`. The log folder stays at this location across storage switches and migrations so startup failures can be diagnosed with the selected drive offline. The policy lives in `logging.json` beside `storage.json`.
 
 | Path relative to the log folder | Contents | Default retention |
 | --- | --- | --- |

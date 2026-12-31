@@ -18,6 +18,14 @@ pub(crate) struct Batch {
     retry: Option<HashSet<String>>,
 }
 
+/// Automatic folder scans and package archives omit Finder's metadata.
+/// Explicit file selections still pass through the usual input checks.
+pub fn is_finder_metadata(name: &str) -> bool {
+    name.eq_ignore_ascii_case(".DS_Store")
+        || name.eq_ignore_ascii_case("__MACOSX")
+        || name.starts_with("._")
+}
+
 fn linked(metadata: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
@@ -128,6 +136,9 @@ impl Batch {
                 for entry in fs::read_dir(dir)? {
                     ensure!(!interrupted(), "Batch scan interrupted");
                     let entry = entry?;
+                    if entry.file_name().to_str().is_some_and(is_finder_metadata) {
+                        continue;
+                    }
                     let attr = entry.metadata()?;
                     if linked(&attr) {
                         continue;

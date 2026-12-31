@@ -366,27 +366,40 @@ impl Render for Tasks {
                     .on_click(cx.listener(|s, _, _, cx| {
                         s.history = false;
                         cx.notify()
-                    })),
+                    }))
+                    .test_support(),
             )
             .child(
-                ui::header_tab("history", t("History"), self.history, w, cx).on_click(cx.listener(
-                    |s, _, _, cx| {
+                ui::header_tab("history", t("History"), self.history, w, cx)
+                    .on_click(cx.listener(|s, _, _, cx| {
                         s.history = true;
                         cx.global_mut::<Desktop>().recovered = 0;
                         task_changed(cx, true);
                         s.reload(cx);
                         cx.notify()
-                    },
-                )),
+                    }))
+                    .test_support(),
             );
-        // Center on the full window independently of the title and caption controls.
+        #[cfg(target_os = "macos")]
+        let tabs = ui::header_tools("task-tools", h_flex().child(tabs), w, cx);
+        // Center the 260pt tab strip, keeping 200pt for the Mac traffic lights
+        // and caption when the window is too narrow for symmetric insets.
         // Only the tabs intercept pointer events over the draggable title bar.
         let bar = div()
             .relative()
             .w_full()
             .flex_shrink_0()
             .child(title_bar(cx).child(heading(caption)))
-            .child(h_flex().absolute().inset_0().justify_center().child(tabs));
+            .child(
+                h_flex()
+                    .absolute()
+                    .inset_0()
+                    .justify_center()
+                    .when(cfg!(target_os = "macos"), |row| {
+                        row.pl((px(660.) - w.bounds().size.width).max(px(0.)))
+                    })
+                    .child(tabs),
+            );
         let empty = |glyph, message: &'static str, cx: &App| {
             v_flex()
                 .flex_1()
@@ -682,7 +695,7 @@ pub struct Settings {
     variables: variables::Variables,
     languages: Vec<Language>,
     language_open: bool,
-    theme_open: bool,
+    appearance_menu_open: Option<&'static str>,
     info: Option<runtime::RuntimeInfo>,
     environments_open: bool,
     detection: u64,
@@ -746,7 +759,7 @@ pub fn settings(
             paths,
             languages,
             language_open: false,
-            theme_open: false,
+            appearance_menu_open: None,
             info: None,
             environments_open: false,
             detection: 0,
@@ -819,6 +832,26 @@ fn menu_button(
 }
 
 impl Settings {
+    #[cfg(target_os = "macos")]
+    pub(super) fn show_about(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        w.focus(&self.focus, cx);
+        self.select_section(5, cx);
+    }
+
+    fn select_section(&mut self, index: usize, cx: &mut Context<Self>) {
+        if cx.global::<Desktop>().maintenance {
+            return;
+        }
+        self.tab = index;
+        self.feedback = None;
+        if index == 3 {
+            self.scan_storage(cx);
+        } else if index == logging::TAB {
+            self.scan_logs(cx);
+        }
+        cx.notify();
+    }
+
     fn update_appearance(&mut self, key: &str, value: Value, w: &Window, cx: &mut Context<Self>) {
         if self.save(key, value, cx) {
             cx.global_mut::<Desktop>().appearance = ui::Appearance::read(&self.values);
@@ -826,27 +859,34 @@ impl Settings {
         }
     }
 
-    fn theme_menu(&self, width: Pixels, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let current = cx.global::<Desktop>().appearance.theme;
+    fn appearance_menu<T: Copy + PartialEq + serde::Serialize + 'static>(
+        &self,
+        (key, label): (&'static str, &'static str),
+        current: T,
+        choices: &'static [T],
+        title: fn(T) -> &'static str,
+        width: Pixels,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<T> {
         let weak = cx.weak_entity();
         menu_button(
-            "theme",
-            t("Theme"),
-            current.title().into(),
+            key,
+            t(label),
+            title(current).into(),
             width,
-            self.theme_open,
+            self.appearance_menu_open == Some(key),
             cx,
         )
         .dropdown_menu(move |mut menu, _, cx| {
             menu = menu.min_w(width);
-            for choice in ui::ThemePreference::ALL {
+            for &choice in choices {
                 let weak = weak.clone();
                 menu = menu.item(
-                    ui::menu_option(choice.title(), choice == current, cx).on_click(
+                    ui::menu_option(title(choice), choice == current, cx).on_click(
                         move |_, w, cx| {
                             if choice != current {
                                 let _ = weak.update(cx, |s, cx| {
-                                    s.update_appearance("theme", json!(choice), w, cx);
+                                    s.update_appearance(key, json!(choice), w, cx);
                                 });
                             }
                         },
@@ -855,8 +895,12 @@ impl Settings {
             }
             menu
         })
-        .on_open_change(cx.listener(|s, open, _, cx| {
-            s.theme_open = *open;
+        .on_open_change(cx.listener(move |s, open, _, cx| {
+            if *open {
+                s.appearance_menu_open = Some(key);
+            } else if s.appearance_menu_open == Some(key) {
+                s.appearance_menu_open = None;
+            }
             cx.notify();
         }))
     }
@@ -1100,22 +1144,16 @@ impl Render for Settings {
                         ),
                     )
                     .child(div().min_w_0().truncate().child(t(tabs[index])))
-                    .on_click(cx.listener(move |s, _, _, cx| {
-                        if cx.global::<Desktop>().maintenance {
-                            return;
-                        }
-                        s.tab = index;
-                        s.feedback = None;
-                        if index == 3 {
-                            s.scan_storage(cx);
-                        } else if index == logging::TAB {
-                            s.scan_logs(cx);
-                        }
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(move |s, _, _, cx| s.select_section(index, cx))),
             );
         }
         let menu_width = px(if compact { 176. } else { 218. });
+        #[cfg(target_os = "macos")]
+        let menu_width = if self.tab == 1 && w.bounds().size.width < px(600.) {
+            px(146.)
+        } else {
+            menu_width
+        };
         let content = match self.tab {
             0 => settings_group(
                 [
@@ -1170,7 +1208,25 @@ impl Render for Settings {
             ),
             1 => settings_group(
                 [
-                    setting(Glyph::SunMoon, t("Theme"), cx).child(self.theme_menu(menu_width, cx)),
+                    setting(Glyph::SunMoon, t("Theme"), cx).child(self.appearance_menu(
+                        ("theme", "Theme"),
+                        cx.global::<Desktop>().appearance.theme,
+                        &ui::ThemePreference::ALL,
+                        ui::ThemePreference::title,
+                        menu_width,
+                        cx,
+                    )),
+                    #[cfg(target_os = "macos")]
+                    setting(Glyph::Blend, t("Background material"), cx).child(
+                        self.appearance_menu(
+                            (backdrop::KEY, "Background material"),
+                            cx.global::<Desktop>().appearance.material,
+                            backdrop::Material::choices(),
+                            backdrop::Material::title,
+                            menu_width,
+                            cx,
+                        ),
+                    ),
                     self.accent_colors(cx),
                     setting(Glyph::Sparkles, t("Reduce motion"), cx).child(
                         Switch::new("reduce-motion")
@@ -1184,11 +1240,9 @@ impl Render for Settings {
                     setting(Glyph::Blend, t("Acrylic background"), cx).child(
                         Switch::new("acrylic")
                             .accessibility_label(t("Acrylic background"))
-                            .checked(cx.global::<Desktop>().acrylic)
-                            .on_change(cx.listener(|s, v: &bool, _, cx| {
-                                if s.save(acrylic::KEY, json!(v), cx) {
-                                    acrylic::restore(&s.values, cx);
-                                }
+                            .checked(backdrop::current(cx) == backdrop::Material::Frosted)
+                            .on_change(cx.listener(|s, v: &bool, w, cx| {
+                                s.update_appearance(backdrop::KEY, json!(v), w, cx)
                             })),
                     ),
                 ],
@@ -1203,8 +1257,11 @@ impl Render for Settings {
                         .justify_between()
                         .child(brand())
                         .child(note(format!("v{}", env!("CARGO_PKG_VERSION")), cx)),
-                    setting(Glyph::Code, "Host API", cx)
-                        .child(note(manifest::HOST_API_VERSION, cx)),
+                    setting(Glyph::Code, "Host API", cx).child(
+                        note(manifest::HOST_API_VERSION, cx)
+                            .id("host-api")
+                            .test_support(),
+                    ),
                 ],
                 cx,
             ),
@@ -1258,17 +1315,20 @@ impl Render for Settings {
                         .mr_2(),
                 )
             })
-            .child(crate::help::guide_button(cx))
-            .child(ui::header_separator(cx));
+            .child({
+                let help = crate::help::guide_button(cx);
+                #[cfg(target_os = "macos")]
+                let help = ui::header_tools("settings-tools", h_flex().child(help), w, cx);
+                help
+            })
+            .children(ui::caption_separator(cx));
         shell(cx)
             .track_focus(&self.focus)
             .on_key_down(|e, w, cx| {
                 if e.keystroke.key == "f1" && !w.has_active_dialog(cx) {
                     crate::help::user_guide(cx);
                     cx.stop_propagation();
-                } else if e.keystroke.key == "escape"
-                    || (e.keystroke.modifiers.alt && e.keystroke.key == "left")
-                {
+                } else if back_key(&e.keystroke) {
                     go_back(w, cx);
                     cx.stop_propagation();
                 }

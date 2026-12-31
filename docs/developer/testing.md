@@ -2,7 +2,21 @@
 
 [Developer guide](README.md) · [CLI](../reference/cli.md) · [Logs](../logging.md) · [Repair](../recovery.md)
 
-Use a new `MOCUBIE_HOME` for each independent test library. Keep test sources, destinations and archives outside the package. Run the following PowerShell examples after the [word counter tutorial](README.md), with `$src` set to its absolute source directory.
+Use a new `MOCUBIE_HOME` for each independent test library. Keep test sources, destinations and archives outside the package. Run the following examples after the [word counter tutorial](README.md), with `$src` set to its absolute source directory.
+
+On macOS, use zsh or Bash for the following checks. The tutorial includes [installation and verification](README.md#test-the-zip) with the same shell.
+
+```sh
+export MOCUBIE_HOME="$(mktemp -d)"
+mocubie doctor --json
+mocubie validate "$src" --strict --json
+mocubie dev "$src" --managed --json
+mocubie run org.example.words/count --dev "$src" --text 'one two one' --distinct --dry-run --json
+mocubie run org.example.words/count --dev "$src" --text 'one two one' --distinct --json
+mocubie pack "$src" --preview --json
+```
+
+Expect two distinct words. Test paths with spaces and non-ASCII names, including a case-only extension change on a case-insensitive volume. Check whether source and destination refer to the same file before writing. The remaining shell examples use PowerShell.
 
 ## Check the source
 
@@ -51,7 +65,7 @@ scratch/
 *.draft.md
 ```
 
-`dist/` and `target/` are excluded by default. Use explicit inclusion rules when build outputs are part of the app. System exclusions always take priority. These include virtual environments, `node_modules`, version-control metadata, bytecode, cache directories, `.env` and `.env.*` files, `.npmrc`, `.pypirc` and `.mocubieignore` itself. Check for other secrets manually.
+`dist/` and `target/` are excluded by default. Use explicit inclusion rules when build outputs are part of the app. System exclusions always take priority. These include virtual environments, `node_modules`, version-control metadata, bytecode, cache directories, Finder metadata (`.DS_Store`, `._*` and `__MACOSX`), `.env` and `.env.*` files, `.npmrc`, `.pypirc` and `.mocubieignore` itself. Check for other secrets manually.
 
 ```powershell
 $plan = mocubie pack $src --preview --json | ConvertFrom-Json

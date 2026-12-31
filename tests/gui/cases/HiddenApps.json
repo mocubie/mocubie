@@ -1,0 +1,22 @@
+{
+  "sample_package": true,
+  "steps": [
+    "click label:\"Search apps\"",
+    "type no-such-app",
+    "find id:reset-search",
+    {"find": "id:install", "count": 0},
+    "screenshot no-results.png",
+    "click id:reset-search",
+    "click role:button label:\"Sample app\" right",
+    "click role:menuitem label:\"Hide app\"",
+    "find id:install",
+    {"find": "id:filter-package", "count": 0},
+    {"find": "id:reset-search", "count": 0},
+    "screenshot empty.png",
+    "click id:manage",
+    "click role:button label:\"Show in library · Sample app\"",
+    "click id:back",
+    "find role:button label:\"Sample app\"",
+    {"find": "id:install", "count": 0}
+  ]
+}

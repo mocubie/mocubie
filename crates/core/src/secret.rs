@@ -1,4 +1,4 @@
-//! Use the current Windows user's DPAPI key. Never fall back to clear text.
+//! Protect credentials for the current user. Never fall back to clear text.
 use anyhow::Result;
 use serde_json::Value;
 
@@ -48,7 +48,12 @@ fn protect(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>> {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+mod macos;
+#[cfg(target_os = "macos")]
+use macos::protect;
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn protect(_: &[u8], _: bool) -> Result<Vec<u8>> {
     anyhow::bail!("Credential storage is not available on this platform")
 }

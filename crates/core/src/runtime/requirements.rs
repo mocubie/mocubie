@@ -91,17 +91,20 @@ fn visit(
 ) -> Result<BTreeSet<PathBuf>> {
     // Only the top-level files become installer arguments. Flattening -c into
     // -r, for example, would turn constraints into requested installations.
+    // A macOS library under /tmp or /var may have a /private ancestor.
+    // Compare canonical paths on both sides of the containment check.
+    let root = dunce::canonicalize(root)?;
     let mut pending: Vec<PathBuf> = files.iter().rev().cloned().collect();
     let mut seen = BTreeSet::new();
     while let Some(file) = pending.pop() {
         let path = dunce::canonicalize(&file)
             .with_context(|| format!("Cannot locate dependency file {}", file.display()))?;
         ensure!(
-            path.starts_with(root),
+            path.starts_with(&root),
             "Dependency outside the package: {}",
             file.display()
         );
-        if !seen.insert(path.strip_prefix(root)?.to_owned()) {
+        if !seen.insert(path.strip_prefix(&root)?.to_owned()) {
             continue;
         }
         ensure!(path.is_file(), "Invalid dependency file {}", file.display());
@@ -119,6 +122,30 @@ fn visit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn dependency_files_follow_a_library_alias_but_cannot_escape_it() -> Result<()> {
+        use std::os::unix::fs::symlink;
+        let scratch = Scratch::new(&env::temp_dir())?;
+        let root = scratch.0.join("library");
+        fs::create_dir(&root)?;
+        let alias = scratch.0.join("alias");
+        symlink(&root, &alias)?;
+        let runtime = json!({"runtime":{"type":"python"}});
+        let requirements = PathBuf::from("requirements.txt");
+        fs::write(root.join(&requirements), "# empty")?;
+        assert_eq!(
+            requirements_files(&alias, &runtime)?,
+            BTreeSet::from([requirements])
+        );
+        let outside = scratch.0.join("outside.txt");
+        fs::write(&outside, "# outside")?;
+        symlink(outside, root.join("other.txt"))?;
+        fs::write(root.join("requirements.txt"), "-r other.txt")?;
+        assert!(requirements_files(&alias, &runtime).is_err());
+        Ok(())
+    }
 
     #[test]
     fn includes_preserve_spaces_and_ignore_comments() {

@@ -5,7 +5,7 @@ use std::{fs::TryLockError, io::Read};
 
 pub(crate) struct Pending {
     path: PathBuf,
-    file: Option<File>,
+    file: Option<Lease>,
 }
 
 fn guard(dir: &Path) -> Result<File> {
@@ -17,7 +17,7 @@ fn guard(dir: &Path) -> Result<File> {
 impl Pending {
     // Append one line so interruption between writes preserves the identity.
     pub(crate) fn admitted(&mut self, wait: u64) -> Result<()> {
-        let file = self.file.as_mut().unwrap();
+        let Lease(file) = self.file.as_mut().unwrap();
         writeln!(file, "{wait}")?;
         file.sync_data()?;
         Ok(())
@@ -66,7 +66,7 @@ impl Store {
         file.sync_data()?;
         Ok(Some(Pending {
             path,
-            file: Some(file),
+            file: Some(Lease(file)),
         }))
     }
 
@@ -372,6 +372,27 @@ mod tests {
         assert!(!lease.path.exists());
         store.set_preference("history", json!(true))?;
         assert!(store.history()?.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(any(windows, target_os = "macos"))]
+    fn saved_credentials_can_be_reopened_replaced_and_removed() -> Result<()> {
+        let (_scratch, store, mut pkg) = fixture()?;
+        pkg.manifest["settings"]["fields"]["token"]["type"] = json!("string");
+        pkg.manifest["apps"]["edit"]["usesSettings"] = json!(["token"]);
+        for token in ["first-token", "replacement-token"] {
+            store.save_settings(&pkg, &json!({"token":token}))?;
+            let reopened = Store::new(store.anchor())?;
+            assert!(!fs::read_to_string(store.state(&pkg))?.contains(token));
+            assert_eq!(reopened.settings(&pkg)?, json!({}));
+            let (values, secrets) = reopened.configured(&pkg, "edit")?;
+            assert_eq!(values["token"], token);
+            assert_eq!(secrets, [token]);
+        }
+        store.save_settings(&pkg, &json!({"token":null}))?;
+        assert!(store.configured_secrets(&pkg)?.is_empty());
+        assert_eq!(store.configured(&pkg, "edit")?.0, json!({}));
         Ok(())
     }
 

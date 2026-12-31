@@ -80,6 +80,6 @@ In the development environment dialog, turning off **Prepare environment now** d
 
 You maintain dependencies for local and custom environments. Use **Change environment** to switch modes. Hover over the mode to see its full name or the runtime version to see the interpreter path. Click the copy icon beside it to copy the full path.
 
-Script edits take effect on the next run. Use **Reload manifest** after changing app definitions or language files. Other open windows keep their drafts until you reload them.
+Script edits take effect on the next run. Use **Reload manifest** after changing app definitions or language files. On macOS, choose **File → Reload manifest** (**⌘R**) in a development copy's app, maintenance command or package settings window. In package settings, save or revert any changes first. Other open windows keep their drafts until you reload them.
 
 Mocubie restores the folder on startup. **Close development folder** stops automatic restoration and keeps the environment and data for reuse. To remove them, go to **Settings → Storage → Closed development folders**, verify the source path and choose **Clean up**. This permanently removes the managed environment and the copy's settings, credentials, presets and data. Source files, local environments and run history remain.

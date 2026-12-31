@@ -62,7 +62,7 @@ pub(super) fn local_environment(
     store: &Store,
     pkg: &Package,
     binding: &Value,
-    lease: File,
+    lease: state::Lease,
 ) -> Result<Environment> {
     let (interpreter, node_modules) = local_paths(store, pkg, binding)?;
     version(&interpreter, &pkg.manifest["runtime"])?;

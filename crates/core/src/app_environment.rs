@@ -152,7 +152,7 @@ mod tests {
         Ok(())
     }
 
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn protected_values_round_trip_without_plaintext() -> Result<()> {
         let scratch = Scratch::new(&std::env::temp_dir())?;

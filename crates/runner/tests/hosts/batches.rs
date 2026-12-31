@@ -18,6 +18,7 @@ fn check_lifecycle(mut fixture: Fixture) {
         "clip2.sub",
         "clip10.sup",
         "omit.sup",
+        "._clip10.sup",
         "clip.md",
     ] {
         fs::write(root.join(file), file).unwrap();
@@ -25,7 +26,7 @@ fn check_lifecycle(mut fixture: Fixture) {
     fs::write(nested.join("clip1.sup"), "a").unwrap();
     fs::write(dir.join("clip0.sup"), "b").unwrap();
     fixture.ctx["inputs"]["src"] = json!(root);
-    fixture.ctx["params"] = json!({"dir":root,"recursive":true,"fileFilter":"clip*"});
+    fixture.ctx["params"] = json!({"dir":root,"recursive":true,"fileFilter":"*clip*"});
     let (result, events) = fixture.execute(app());
     assert_eq!(result["status"], "success", "{result} {events:?}");
     assert_eq!(result["outputs"], json!({}));

@@ -1,0 +1,27 @@
+{
+  "fixture": "batch",
+  "app": "folder",
+  "steps": [
+    "wait 350",
+    {"find": "id:paths-0", "count": 1, "label_pattern": "^(?:[A-Za-z]:)?[\\\\/].+[\\\\/]home[\\\\/]documents$"},
+    {"find": "id:file-name-0-0", "count": 0},
+    "find id:flag-2",
+    "find id:flag-4",
+    {"find": "id:flag-5", "count": 0},
+    "click id:flag-2",
+    "click id:flag-4",
+    "wait 250",
+    "screenshot folder.png",
+    "move id:paths-0",
+    "wait 1000",
+    "screenshot folder-path.png",
+    "click id:clear-paths-0",
+    "wait 200",
+    {"find": "role:menuitem", "count": 0},
+    {"find": "id:clear-paths-0", "count": 0},
+    {"find": "id:paths-0", "count": 1, "label_pattern": "^Choose files or a folder$"},
+    "find id:flag-2",
+    {"find": "id:flag-4", "count": 0},
+    "screenshot empty.png"
+  ]
+}

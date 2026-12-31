@@ -70,6 +70,26 @@ impl Drop for Package {
 }
 
 #[test]
+fn chinese_system_tags_preserve_exact_overrides_and_match_the_same_region() {
+    let dir = Package::new();
+    dir.write(
+        "manifest.yaml",
+        format!("{BASE}defaultLocale: en\nlocales: {{en: en.yaml, zh-CN: base.yaml, zh-Hans-CN: region.yaml}}\ndocs: [{{id: guide, title: Guide, path: guide.md, locale: zh-CN}}]"),
+    );
+    dir.write("guide.md", "# Guide");
+    let view = load_localized(&dir.0, "ZH-Hans-cn").unwrap();
+    assert_eq!(view.manifest["name"], "Base");
+    assert_eq!(view.manifest["apps"]["run"]["name"], "Regional");
+    assert_eq!(view.messages["read"], "{disk}: {n} items, count {n}");
+    assert_eq!(view.manifest["docs"][0]["path"], "guide.md");
+    for tag in ["zh-Hant-CN", "zh-Hant-TW", "zh-Hans-SG"] {
+        let view = load_localized(&dir.0, tag).unwrap();
+        assert_eq!(view.manifest["name"], "Example");
+        assert!(view.manifest["docs"].as_array().unwrap().is_empty());
+    }
+}
+
+#[test]
 fn form_layout_is_an_app_only_choice_preserved_by_localization() {
     let dir = Package::new();
     let app = "name: Inspect\nentry: app.py\n";

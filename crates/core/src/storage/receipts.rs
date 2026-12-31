@@ -271,20 +271,20 @@ struct Review {
     receipt: PathBuf,
     remaining: Value,
     trees: Vec<Tree>,
-    _leases: Vec<File>,
+    _leases: Vec<state::Lease>,
 }
 
 // A formerly selected location may now be used as an independent library.
 // Hold every existing package lease, even for data-only migrations. A busy
 // package must block deletion of its data, history and preferences together.
-fn reserve_inactive(active: &Store, inactive: &Store) -> Result<Vec<File>> {
+fn reserve_inactive(active: &Store, inactive: &Store) -> Result<Vec<state::Lease>> {
     let mut leases = Vec::new();
     let mut reserve = |path: &Path| -> Result<()> {
         ensure!(inspect(path)?.is_file(), "Invalid library lease");
         let file = File::options().read(true).write(true).open(path)?;
         file.try_lock()
             .context("The previous location is busy. Finish active tasks and retry cleanup")?;
-        leases.push(file);
+        leases.push(state::Lease(file));
         Ok(())
     };
     let lock = inactive.root.join(".storage.lock");

@@ -58,7 +58,7 @@ outputs:
   report: { type: file, label: Saved report, clickAction: open }
 ```
 
-Mocubie resolves top-level file fields to absolute paths. With no extension on a save filename, the CLI supplies the first declared extension. The Windows picker uses the selected filter group. Save mode permits a new path. The script still needs to check writability, handle existing files and avoid replacing an input. Return `{"report": destination}` only after writing the file. For a single source that can be either a file or a folder, use `type: [file, directory]` and branch on its actual kind.
+Mocubie resolves top-level file fields to absolute paths. With no extension on a save filename, the CLI and macOS desktop supply the first declared extension. The macOS picker uses the system panel and the form validates extensions. The Windows picker uses the selected filter group. Save mode permits a new path. The script still needs to check writability, handle existing files and avoid replacing an input. Return `{"report": destination}` only after writing the file. For a single source that can be either a file or a folder, use `type: [file, directory]` and branch on its actual kind.
 
 ## Add a dynamic preview length
 

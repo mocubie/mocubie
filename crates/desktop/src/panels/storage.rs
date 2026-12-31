@@ -332,8 +332,6 @@ impl Settings {
                             }
                             s.apply_language(w, cx);
                             s.languages = languages(&[], &s.values);
-                            #[cfg(windows)]
-                            acrylic::restore(&s.values, cx);
                             set_theme(w.appearance(), cx);
                             if let Some(library) = cx
                                 .global::<Desktop>()

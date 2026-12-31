@@ -1,5 +1,6 @@
 //! Process isolation and structured data for Mocubie app and helper invocations.
 mod batch;
+pub use batch::is_finder_metadata;
 mod endpoint;
 mod installer;
 pub use installer::run_installer;

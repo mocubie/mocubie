@@ -1,0 +1,16 @@
+{
+  "fixture": "results",
+  "app": "progress",
+  "steps": [
+    "key disabled:RunApp",
+    "key disabled:ReloadManifest",
+    "key enabled:CancelTask",
+    "key cmd-enter",
+    {"find":"id:form-status", "count":1, "label_pattern":"^Running"},
+    "key menu:CancelTask",
+    "frame 2",
+    {"find":"id:form-status", "count":1, "label_pattern":"^Cancelling"},
+    "key disabled:CancelTask",
+    "key disabled:RunApp"
+  ]
+}

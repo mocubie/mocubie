@@ -1,17 +1,26 @@
 //! Launch the production desktop with GPUI Kit's debug-only stdin driver.
 use anyhow::{Context, Result, ensure};
-use mocubie_core::Store;
+use mocubie_core::{Package, Store};
 use serde_json::json;
 use std::{env, fs, path::Path};
 
 const SAMPLE_ID: &str = "org.example.gui-installed";
+
+#[cfg(target_os = "macos")]
+mod menus;
 
 fn write_sample_package(code: &Path, app_name: &str) -> Result<()> {
     let manifest = json!({
         "manifest": 1, "hostApi": "^0.1.0", "id": SAMPLE_ID,
         "name": "Sample package", "version": "0.1.0",
         "runtime": {"type": "python", "version": ">=3.10"},
-        "settings": {"fields": {"verbose": {"type": "boolean", "label": "Verbose"}}},
+        "settings": {
+            "fields": {"verbose": {"type": "boolean", "label": "Verbose"}},
+            "commands": {"check": {
+                "name": "Check setup", "entry": "sample.py", "confirm": true,
+                "params": {"profile": {"type": "string", "label": "Profile"}}
+            }}
+        },
         "apps": {"sample": {"name": app_name, "entry": "sample.py"}}
     });
     fs::create_dir_all(code)?;
@@ -68,10 +77,49 @@ fn seed_history(store: &Store) -> Result<()> {
     Ok(())
 }
 
+fn bind_test_python(store: &Store, package: &Package, python: &Path) -> Result<()> {
+    store.remember_development(package)?;
+    let mut folders = store.preferences()?["developmentFolders"].take();
+    folders[package.key()]["localEnvironment"] = json!({
+        "mode": "local", "runtime": "python", "version": "3.12.0",
+        "interpreter": python, "pythonPath": python, "groups": []
+    });
+    store.set_preference("developmentFolders", folders)?;
+    ensure!(store.development_environment(package)?["status"] == "ready");
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn reload_sample(store: &Store) -> Result<Package> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = store.root.join("reload-source");
+    write_sample_package(&directory, "Sample app")?;
+    let package = store.open_development(&directory)?;
+    // Reload only needs the version probe, never an external Python installation.
+    let python = store.root.join("fixture-python");
+    fs::write(
+        &python,
+        format!("#!/bin/sh\necho 3.12.0 {}\n", env::consts::ARCH),
+    )?;
+    fs::set_permissions(&python, fs::Permissions::from_mode(0o700))?;
+    bind_test_python(store, &package, &python)?;
+
+    // Each window starts with the old snapshot and must reload separately.
+    let path = directory.join("manifest.yaml");
+    let mut manifest: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+    let field = json!({"type":"boolean", "label":"New option"});
+    manifest["settings"]["fields"]["extra"] = field.clone();
+    manifest["apps"]["sample"]["params"] = json!({"extra":field});
+    manifest["settings"]["commands"]["check"]["params"]["extra"] = field;
+    fs::write(path, manifest.to_string())?;
+    Ok(package)
+}
+
 fn main() -> Result<()> {
     ensure!(
         cfg!(debug_assertions) && env::var("GPUI_KIT_DRIVER").as_deref() == Ok("stdin"),
-        "Use scripts/Test-MocubieUI.ps1 to run the debug driver"
+        "Use scripts/Test-MocubieUI.sh or scripts/Test-MocubieUI.ps1 to run the debug driver"
     );
     let mut args = env::args().skip(1).peekable();
     let theme = args.next().context("Expected a theme")?;
@@ -93,6 +141,10 @@ fn main() -> Result<()> {
     let sample_inputs = args.next_if(|arg| arg == "--sample-inputs").is_some();
     let target = match args.next() {
         None => None,
+        #[cfg(target_os = "macos")]
+        Some(flag) if flag == "--sample-reload" => {
+            Some((reload_sample(&store)?, "sample".into(), json!({})))
+        }
         Some(directory) => {
             let package = store.open_development(Path::new(&directory))?;
             let app = args.next();
@@ -100,14 +152,7 @@ fn main() -> Result<()> {
                 // Environment inspection and invalid-input preflight never execute it.
                 let python = store.root.join("fixture-python");
                 fs::write(&python, b"")?;
-                store.remember_development(&package)?;
-                let mut folders = store.preferences()?["developmentFolders"].take();
-                folders[package.key()]["localEnvironment"] = json!({
-                    "mode": "local", "runtime": "python", "version": "3.12.0",
-                    "interpreter": python, "pythonPath": python, "groups": []
-                });
-                store.set_preference("developmentFolders", folders)?;
-                ensure!(store.development_environment(&package)?["status"] == "ready");
+                bind_test_python(&store, &package, &python)?;
             }
             if let Some(app) = app {
                 let mut request = json!({});
@@ -203,5 +248,7 @@ fn main() -> Result<()> {
             }
         }
     };
+    #[cfg(target_os = "macos")]
+    mocubie_desktop::GUI_TEST_MENUS.set(menus::install).unwrap();
     mocubie_desktop::launch(store, target)
 }

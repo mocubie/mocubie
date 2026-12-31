@@ -16,13 +16,22 @@ use manage::Activity;
 
 pub(super) const SHOW_DEVELOPMENT_APPS: &str = "showDevelopmentApps";
 
+#[cfg(target_os = "macos")]
+#[derive(Clone, Copy)]
+pub(super) enum LibraryPage {
+    Home,
+    Packages,
+    Settings,
+    About,
+}
+
 pub struct Library {
     review: Option<manage::Review>,
     preparation: Option<mocubie_core::Preparation>,
     environment_log: Option<status::EnvironmentLog>,
     failures: HashMap<String, (String, Option<manage::Retry>)>,
     revision: u64,
-    store: Store,
+    pub(super) store: Store,
     packages: Vec<Package>,
     unavailable: Vec<UnavailablePackage>,
     environment: HashMap<PathBuf, environment::View>,
@@ -240,6 +249,20 @@ impl Library {
         self.activity.status().is_some()
     }
 
+    // A file picker reserves the current operation before progress is visible.
+    fn can_navigate(&self, w: &mut Window, cx: &mut App) -> bool {
+        let desktop = cx.global::<Desktop>();
+        !desktop.maintenance
+            && !desktop.quitting
+            && !self.busy()
+            && self.review.is_none()
+            && !w.has_active_dialog(cx)
+    }
+
+    fn can_start_action(&self, w: &mut Window, cx: &mut App) -> bool {
+        !self.in_settings && self.can_navigate(w, cx)
+    }
+
     fn reset_selection(&mut self) {
         self.cursor = None;
         self.hovered = None;
@@ -274,6 +297,24 @@ impl Library {
             .any(|(_, pkg)| self.visible_apps(pkg).next().is_some())
     }
 
+    fn focus_search(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        self.manage = false;
+        if self.has_catalog_apps() {
+            self.search.update(cx, |input, cx| input.focus(w, cx));
+        }
+        cx.notify();
+    }
+
+    fn set_management(&mut self, manage: bool, w: &mut Window, cx: &mut Context<Self>) {
+        self.manage = manage;
+        if self.in_settings {
+            self.leave_settings(w, cx);
+        } else {
+            w.focus(&self.focus, cx);
+            cx.notify();
+        }
+    }
+
     fn clear_filters(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         self.category.clear();
         self.package_filter = None;
@@ -297,7 +338,7 @@ impl Library {
         );
     }
     fn open_settings(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() || cx.global::<Desktop>().maintenance {
+        if !self.can_start_action(w, cx) {
             return;
         }
         if let Some(view) = &self.preferences {
@@ -1077,6 +1118,52 @@ impl Library {
             .disabled(self.processing())
             .on_click(cx.listener(|s, _, w, cx| s.choose_archive(None, w, cx)))
     }
+
+    fn load_development(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.can_start_action(w, cx) {
+            self.development_action(environment::Action::Load, w, cx);
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Library {
+    pub(super) fn show_page(&mut self, page: LibraryPage, w: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_navigate(w, cx) {
+            return;
+        }
+        match page {
+            LibraryPage::Home => self.set_management(false, w, cx),
+            LibraryPage::Packages => self.set_management(true, w, cx),
+            LibraryPage::Settings => self.open_settings(w, cx),
+            LibraryPage::About => {
+                self.open_settings(w, cx);
+                if let Some(settings) = &self.preferences {
+                    settings.update(cx, |settings, cx| settings.show_about(w, cx));
+                }
+            }
+        }
+    }
+
+    fn menu_actions(&self, frame: Div, w: &mut Window, cx: &mut Context<Self>) -> Div {
+        // AppKit uses the current focus path to validate menu items. Check
+        // again at dispatch in case a picker or dialog opened since paint.
+        if !self.can_start_action(w, cx) {
+            return frame;
+        }
+        frame
+            .on_action(cx.listener(|s, _: &macos::AddPackage, w, cx| s.choose_archive(None, w, cx)))
+            .on_action(
+                cx.listener(|s, _: &macos::LoadDevelopment, w, cx| s.load_development(w, cx)),
+            )
+            .when(self.has_catalog_apps(), |frame| {
+                frame.on_action(cx.listener(|s, _: &macos::SearchApps, w, cx| {
+                    if s.can_start_action(w, cx) {
+                        s.focus_search(w, cx);
+                    }
+                }))
+            })
+    }
 }
 
 impl Render for Library {
@@ -1091,7 +1178,7 @@ impl Render for Library {
                 .child(
                     title_bar(cx)
                         .on_close_window(|_, _, _| {})
-                        .child(brand_icon(20.)),
+                        .children(header::title_bar_icon()),
                 )
                 .child(note(t("Updating storage…"), cx).m_6());
         }
@@ -1141,7 +1228,7 @@ impl Render for Library {
                 if w.has_active_dialog(cx) || cx.global::<Desktop>().maintenance {
                     return;
                 }
-                let back = key == "escape" || (e.keystroke.modifiers.alt && key == "left");
+                let back = back_key(&e.keystroke);
                 if key == "f1" {
                     crate::help::user_guide(cx);
                 } else if s.review.is_some() {
@@ -1149,16 +1236,18 @@ impl Render for Library {
                         return;
                     }
                     s.cancel_review(w, cx);
+                } else if s.manage && back {
+                    s.manage = false;
+                    w.focus(&s.focus, cx);
                 } else if shortcut(&e.keystroke.modifiers) {
+                    // On macOS the menu's key bindings dispatch these actions.
+                    #[cfg(target_os = "macos")]
+                    return;
+                    #[cfg(not(target_os = "macos"))]
                     match key {
-                        "k" => {
-                            s.manage = false;
-                            if s.has_catalog_apps() {
-                                s.search.update(cx, |i, cx| i.focus(w, cx));
-                            }
-                        }
+                        "k" => s.focus_search(w, cx),
                         "," if !s.busy() => s.open_settings(w, cx),
-                        "h" => s.open_tasks(cx),
+                        HISTORY_KEY => cx.defer(schedule::open_tasks),
                         "1" => s.manage = false,
                         "2" => {
                             s.manage = true;
@@ -1166,9 +1255,6 @@ impl Render for Library {
                         }
                         _ => return,
                     }
-                } else if s.manage && back {
-                    s.manage = false;
-                    w.focus(&s.focus, cx);
                 } else if !s.manage && key == "escape" {
                     s.clear_filters(w, cx);
                 } else if !s.manage && total > 0 {
@@ -1194,6 +1280,8 @@ impl Render for Library {
                 cx.notify();
             }))
             .child(self.header(window, cx));
+        #[cfg(target_os = "macos")]
+        let frame = self.menu_actions(frame, window, cx);
         let body = if let Some(review) = &self.review {
             self.review_panel(review, cx)
         } else if self.manage {

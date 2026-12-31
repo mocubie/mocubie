@@ -1,0 +1,15 @@
+manifest: 1
+hostApi: "^0.1.0"
+id: org.example.gui-long-title
+name: File comparison
+version: "0.1.0"
+runtime: { type: python, version: ">=3.10" }
+settings:
+  fields:
+    verbose: { type: boolean, label: Verbose }
+docs:
+  - { id: guide, path: guide.md, title: File comparison }
+apps:
+  inspect:
+    name: Check duplicate files across different folders and compare their original names and modification dates
+    entry: inspect_files.py

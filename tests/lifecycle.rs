@@ -1127,6 +1127,12 @@ settings:"#,
     store
         .save_settings(&pkg, &json!({"binary":configured}))
         .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        check("sampletool");
+        fs::set_permissions(&configured, fs::Permissions::from_mode(0o700)).unwrap();
+    }
     check("mocubieMissingProbe");
     fs::remove_file(configured).unwrap();
     check("sampletool");

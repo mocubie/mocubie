@@ -96,7 +96,8 @@ impl Plan {
                 .context("Non-Unicode filename")?
                 .replace(std::path::MAIN_SEPARATOR, "/");
             let lower = name.to_ascii_lowercase();
-            let reason = if excluded(&item.file_name().to_string_lossy()) {
+            let filename = item.file_name().to_string_lossy();
+            let reason = if excluded(&filename) || mocubie_runner::is_finder_metadata(&filename) {
                 Some("System exclusion".to_owned())
             } else if item.path() == output
                 || (!is_dir && lower.starts_with(&prefix) && lower.ends_with(".zip"))

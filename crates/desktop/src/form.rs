@@ -8,6 +8,8 @@ mod dependencies;
 mod development;
 mod drops;
 mod file_label;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod path_dialog;
 mod path_menu;
 mod presets;
@@ -190,6 +192,7 @@ fn notify_finished(form: &Entity<Form>, cx: &mut App) {
 fn attach(form: &Entity<Form>, w: &mut Window, cx: &mut App) {
     form.update(cx, |s, cx| {
         s.browse_task = None;
+        s.presets_open = false;
         s.window = Some(w.window_handle());
         // A pending provider's reply was addressed to the closed window.
         // Let the restored view query its dependencies again.
@@ -222,7 +225,7 @@ fn attach(form: &Entity<Form>, w: &mut Window, cx: &mut App) {
 
 // Linux uses a client-side titlebar. Its close button skips the native
 // should-close callback, so both entry points consult the same prompt.
-fn should_close(weak: &WeakEntity<Form>, window: &mut Window, cx: &mut App) -> bool {
+pub(super) fn should_close(weak: &WeakEntity<Form>, window: &mut Window, cx: &mut App) -> bool {
     let Some(view) = weak.upgrade() else {
         return true;
     };
@@ -1149,6 +1152,19 @@ impl Form {
     fn open_app_help(&self, cx: &mut App) {
         crate::help::open(&self.pkg, self.entry().get("help"), cx);
     }
+    fn open_package_settings(&self, cx: &mut App) {
+        open(
+            self.store.clone(),
+            self.pkg.clone(),
+            SETTINGS.into(),
+            json!({}),
+            true,
+            cx,
+        )
+    }
+    fn is_app(&self) -> bool {
+        self.id != SETTINGS && !self.id.starts_with("command:")
+    }
     fn load(&mut self, request: &Value, w: &mut Window, cx: &mut Context<Self>) {
         self.validation = None;
         let mut fields = Vec::new();
@@ -1774,11 +1790,16 @@ impl Form {
         cx.notify();
         panels::task_changed(cx, true);
     }
-    fn primary(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+    fn cancel_task(&self, cx: &mut Context<Self>) {
         if let Some(c) = &self.cancel {
             c.store(true, Ordering::Release);
             panels::task_changed(cx, false);
             cx.notify();
+        }
+    }
+    fn primary(&mut self, w: &mut Window, cx: &mut Context<Self>) {
+        if self.busy() {
+            self.cancel_task(cx);
         } else if self.id != SETTINGS && self.pkg.locale() != cx.global::<Desktop>().locale {
             if self.language_error.is_some() {
                 self.refresh_language(w, cx);
@@ -2498,17 +2519,17 @@ impl Form {
         wrap
     }
 
+    fn can_reload_manifest(&self, cx: &App) -> bool {
+        self.pkg.development
+            && self.reloading.is_none()
+            && !self.busy()
+            && self.installing.is_none()
+            && !self.checking_environment
+            && !self.settings_dirty(cx)
+    }
+
     fn reload(&mut self, w: &mut Window, cx: &mut Context<Self>) {
-        if let Some(task) = &self.reloading {
-            task.cancel();
-            cx.notify();
-            return;
-        }
-        if self.busy()
-            || self.installing.is_some()
-            || self.checking_environment
-            || self.settings_dirty(cx)
-        {
+        if !self.can_reload_manifest(cx) {
             return;
         }
         let task = mocubie_core::Preparation::default();
@@ -2677,6 +2698,13 @@ impl Form {
     }
 }
 
+fn mac_title_inset(buttons: usize) -> Pixels {
+    // Mirror the larger inset. Reserve the glass padding even while off so
+    // changing materials won't shift or truncate an otherwise fitting title.
+    let toolbar = px(34. * buttons as f32 - 2.); // 32pt buttons, 2pt gaps
+    px(92.).max(px(12.) + toolbar + px(8.) + px(10.))
+}
+
 impl Render for Form {
     fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.requested_language != cx.global::<Desktop>().locale {
@@ -2696,7 +2724,11 @@ impl Render for Form {
                     .truncate(),
             )
             .when(self.pkg.development, |v| {
-                v.child(ui::development_mark("dev-mark", cx.theme().foreground).occlude())
+                v.child(
+                    ui::development_mark("dev-mark", cx.theme().foreground)
+                        .occlude()
+                        .test_support(),
+                )
             });
         if self.id == SETTINGS && self.language_error.is_some() {
             head = head.child(
@@ -2712,9 +2744,13 @@ impl Render for Form {
         }
         let show_help = has_app_help(&self.pkg.manifest, &self.id);
         let configurable = self.id != SETTINGS && has_settings(&self.pkg.manifest);
-        let presets = self.id != SETTINGS && !self.id.starts_with("command:");
-        if self.pkg.development || presets || configurable || show_help {
-            let tools = h_flex()
+        let is_app = self.is_app();
+        let buttons = [self.pkg.development, is_app, configurable, show_help]
+            .into_iter()
+            .filter(|enabled| *enabled)
+            .count();
+        let tools = (buttons > 0).then(|| {
+            h_flex()
                 .flex_shrink_0()
                 .gap(px(2.))
                 .when(self.pkg.development, |v| {
@@ -2733,23 +2769,29 @@ impl Render for Form {
                             } else {
                                 "Reload manifest"
                             }))
-                            .disabled(
-                                self.busy()
-                                    || self.installing.is_some()
-                                    || self.checking_environment
-                                    || self.reloading.as_ref().map_or_else(
-                                        || self.settings_dirty(cx),
-                                        |task| {
-                                            task.cancelled()
-                                                || task.progress().phase
-                                                    == mocubie_core::PreparationPhase::Verifying
-                                        },
-                                    ),
-                            )
-                            .on_click(cx.listener(|s, _, w, cx| s.reload(w, cx))),
+                            .disabled(self.reloading.as_ref().map_or_else(
+                                || !self.can_reload_manifest(cx),
+                                |task| {
+                                    self.busy()
+                                        || self.installing.is_some()
+                                        || self.checking_environment
+                                        || task.cancelled()
+                                        || task.progress().phase
+                                            == mocubie_core::PreparationPhase::Verifying
+                                },
+                            ))
+                            .on_click(cx.listener(|s, _, w, cx| {
+                                // Only the toolbar button changes into Cancel during a reload.
+                                if let Some(task) = &s.reloading {
+                                    task.cancel();
+                                    cx.notify();
+                                } else {
+                                    s.reload(w, cx);
+                                }
+                            })),
                     )
                 })
-                .when(presets, |v| {
+                .when(is_app, |v| {
                     // Keep the title-bar drag region behind the whole trigger.
                     // Occluding the button itself hides the popover's mouse handler.
                     v.child(div().occlude().child(self.preset_button(cx)))
@@ -2761,16 +2803,7 @@ impl Render for Form {
                             .icon(icon(Glyph::Settings))
                             .accessibility_label(t("Package settings"))
                             .tooltip(t("Package settings"))
-                            .on_click(cx.listener(|s, _, _, cx| {
-                                open(
-                                    s.store.clone(),
-                                    s.pkg.clone(),
-                                    SETTINGS.into(),
-                                    json!({}),
-                                    true,
-                                    cx,
-                                )
-                            })),
+                            .on_click(cx.listener(|s, _, _, cx| s.open_package_settings(cx))),
                     )
                 })
                 .when(show_help, |v| {
@@ -2783,25 +2816,47 @@ impl Render for Form {
                             .on_click(cx.listener(|s, _, _, cx| s.open_app_help(cx))),
                     )
                 })
-                .child(ui::header_separator(cx));
-            head = head.child(div().flex_1()).child(tools);
-        }
+                .children(ui::caption_separator(cx))
+        });
+        #[cfg(target_os = "macos")]
+        let tools = tools.map(|tools| ui::header_tools("form-tools", tools, w, cx));
         let weak = cx.weak_entity();
+        let bar = title_bar(cx).on_close_window(move |_, w, cx| {
+            if should_close(&weak, w, cx) {
+                w.remove_window()
+            }
+        });
+        let bar = if cfg!(target_os = "macos") && is_app {
+            // Center on the window, outside the title bar's asymmetric native
+            // padding. Leave the drag region and toolbar hit targets intact.
+            let inset = mac_title_inset(buttons);
+            div()
+                .relative()
+                .w_full()
+                .flex_shrink_0()
+                .child(bar.child(h_flex().size_full().justify_end().children(tools)))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .left(inset)
+                        .right(inset)
+                        .child(head.justify_center()),
+                )
+                .into_any_element()
+        } else {
+            bar.child(head.when_some(tools, |head, tools| head.child(div().flex_1()).child(tools)))
+                .into_any_element()
+        };
         let mut frame = shell(cx)
             .track_focus(&self.focus)
-            .child(
-                title_bar(cx)
-                    .on_close_window(move |_, w, cx| {
-                        if should_close(&weak, w, cx) {
-                            w.remove_window()
-                        }
-                    })
-                    .child(head),
-            )
+            .child(bar)
             .capture_key_down(cx.listener(move |s, e: &KeyDownEvent, w, cx| {
                 if s.presets_open || w.has_active_dialog(cx) {
                     return;
                 }
+                #[cfg(not(target_os = "macos"))]
                 if show_help && e.keystroke.key == "f1" && !e.keystroke.modifiers.modified() {
                     if !e.is_held {
                         s.open_app_help(cx);
@@ -2811,13 +2866,17 @@ impl Render for Form {
                 }
                 if shortcut(&e.keystroke.modifiers) {
                     match e.keystroke.key.as_str() {
+                        #[cfg(not(target_os = "macos"))]
                         "enter" if !s.busy() => s.primary(w, cx),
+                        #[cfg(target_os = "macos")]
+                        "enter" if s.id == SETTINGS && s.settings_dirty(cx) => s.primary(w, cx),
                         "s" if s.id == SETTINGS && s.settings_dirty(cx) => s.submit(false, w, cx),
                         "f" if s.id != SETTINGS && s.result.focus_table_search(w, cx) => (),
                         "f" if s.id == SETTINGS || s.result.show_items() => {
                             cx.notify();
                             s.filter_text.update(cx, |i, cx| i.focus(w, cx));
                         }
+                        #[cfg(not(target_os = "macos"))]
                         "j" if s.id != SETTINGS => s.toggle_console(w, cx),
                         _ => return,
                     }
@@ -2826,6 +2885,8 @@ impl Render for Form {
             }));
         let snap = self.refresh_snapshot(cx);
         if self.id == SETTINGS {
+            #[cfg(target_os = "macos")]
+            let frame = self.menu_actions(frame, false, w, cx);
             let content = self.package_settings(&snap.when, w, cx);
             self.reveal = [None; 2];
             return frame.child(content);
@@ -2838,6 +2899,10 @@ impl Render for Form {
             self.invalidate_providers(true);
         } else {
             self.providers(&snap.values, &snap.when, w, cx);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            frame = self.menu_actions(frame, !missing.is_empty(), w, cx);
         }
         let layout = FormLayout::from_entry(self.entry());
         let narrow = w.bounds().size.width < px(710.);
@@ -3171,6 +3236,19 @@ mod tests {
         assert!(p.hide_single_choice());
         p.count = 2;
         assert!(!p.hide_single_choice());
+    }
+
+    #[test]
+    fn mac_title_clears_both_controls_at_the_minimum_window_width() {
+        let width = px(560.);
+        for buttons in 1..=4 {
+            let inset = super::mac_title_inset(buttons);
+            let toolbar = px(12. + 32. * buttons as f32 + 2. * (buttons - 1) as f32 + 8.);
+            assert!(inset >= px(80.) && inset >= toolbar + px(8.));
+            // Even with the icon, both gaps and development mark, the title
+            // still has space for a readable prefix and an ellipsis.
+            assert!(width - inset * 2. - px(52.) >= px(180.));
+        }
     }
 
     #[test]

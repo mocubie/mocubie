@@ -1,6 +1,20 @@
 use super::*;
 use crate::{Package, pack, string};
 use std::fs;
+#[cfg(windows)]
+use std::fs::File;
+
+#[cfg(unix)]
+#[test]
+fn storage_lease_ends_even_if_a_child_still_has_a_duplicate_descriptor() -> Result<()> {
+    let (_root, store) = fixture()?;
+    let lease = store.storage_lock(false)?;
+    let _duplicate = lease.0.try_clone()?;
+    assert!(store.storage_lock(true).is_err());
+    drop(lease);
+    store.storage_lock(true)?;
+    Ok(())
+}
 
 #[test]
 #[ignore = "Requires MOCUBIE_TEST_UV and a uv-managed CPython 3.12"]

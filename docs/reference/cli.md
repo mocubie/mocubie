@@ -2,7 +2,9 @@
 
 [Reference index](README.md) · [Developer guide](../developer/README.md) · [Host API](app-api.md)
 
-Examples use PowerShell 7 and `mocubie` on PATH. The Windows installer adds a console launcher to your user PATH. Open a new terminal after installation. The launcher forwards arguments to the desktop host, waits for completion and returns its exit code. Use `Get-Command mocubie` to check the resolved path.
+Examples assume `mocubie` on PATH. On macOS, add the [app bundle's executable directory](../contributing/README.md#macos) or the Cargo build directory to PATH. Use `command -v mocubie` to check which executable will run. The desktop binary handles CLI requests directly.
+
+The Windows installer adds a console launcher to your user PATH. Open a new terminal after installation. The launcher forwards arguments to the desktop host, waits for completion and returns its exit code. Use `Get-Command mocubie` to check the resolved path.
 
 For a source build, use the [headless executable](../contributing/README.md) in scripts that need to wait for exit codes on Windows. Starting the library, opening a form or loading a development folder in a window requires the desktop build.
 
@@ -22,6 +24,18 @@ Set `MOCUBIE_HOME` in the calling shell to choose an isolated library. Use the s
 Use `info` to select compatible features before generating a manifest. Read `uv.available` or `node.available` from the doctor result for the runtime you need. Each successful probe includes a version and path. A failed probe includes an error. A successful command exit alone does not mean both runtimes are available.
 
 ## Author a package
+
+In zsh or Bash, run the following in an empty directory.
+
+```sh
+export MOCUBIE_HOME="$(mktemp -d)"
+mocubie init ./echo --id org.example.echo --runtime python --json
+mocubie validate ./echo --strict --json
+mocubie describe org.example.echo/run --dev ./echo --json
+mocubie run org.example.echo/run --dev ./echo --text 'Hello' --prepare --json
+```
+
+In PowerShell, use the following commands.
 
 ```powershell
 $env:MOCUBIE_HOME = Join-Path $PWD "lab-$([guid]::NewGuid())"

@@ -14,9 +14,18 @@ Build an app that runs in a desktop form and from a terminal. A package supplies
 
 ## Build a word counter
 
-Start in an empty working directory. Use PowerShell 7 and put the console build of `mocubie` on PATH. If you have a source checkout, see the [build instructions](../contributing/README.md). The Python example uses uv with managed Python 3.12. The Node.js alternative uses Node.js 22.15.0 or later on the 22.x line, 23.5.0 or later on the 23.x line, or a newer major. Neither example needs third-party libraries.
+Start in an empty working directory. Put `mocubie` on PATH using the [build instructions](../contributing/README.md). On macOS use zsh or Bash. On Windows use PowerShell 7 and the console launcher. The Python example uses uv with managed Python 3.12. The Node.js alternative uses Node.js 22.15.0 or later on the 22.x line, 23.5.0 or later on the 23.x line, or a newer major. Neither example needs third-party libraries.
 
 Create the source directory and a separate test library. Setting `MOCUBIE_HOME` affects commands started from this shell, including the desktop. Keep the library, inputs and build outputs outside the source tree. A separate library isolates registrations and preferences. Scripts still run with your account permissions.
+
+```sh
+export MOCUBIE_HOME="$(mktemp -d)"
+mkdir word-counter
+src="$PWD/word-counter"
+app='org.example.words/count'
+```
+
+In PowerShell use the following setup.
 
 ```powershell
 $env:MOCUBIE_HOME = Join-Path $PWD "lab-$([guid]::NewGuid())"
@@ -80,23 +89,34 @@ export function main(ctx) {
 
 ## Check the development copy
 
-Run these commands from the parent of `word-counter`. Validation checks structure and file references without executing package code. The managed environment step can download a runtime or dependencies.
+Run these commands in either shell from the parent of `word-counter`. Validation checks structure and file references without executing package code. The managed environment step can download a runtime or dependencies.
 
-```powershell
-mocubie validate $src --strict --json
-mocubie dev $src --managed --json
-mocubie describe $app --dev $src --json
-mocubie run $app --dev $src --text 'red blue red' --json
-mocubie run $app --dev $src --text 'red blue red' --distinct --json
+```sh
+mocubie validate "$src" --strict --json
+mocubie dev "$src" --managed --json
+mocubie describe "$app" --dev "$src" --json
+mocubie run "$app" --dev "$src" --text 'red blue red' --json
+mocubie run "$app" --dev "$src" --text 'red blue red' --distinct --json
 ```
 
 Expect `status` to be `success`, with `outputs.words` equal to 3 and then 2. Omit `--text` to check that validation rejects the request before execution. Change the script and run again. Use the [CLI reference](../reference/cli.md) to check argument names, options and exit codes.
 
-To inspect the generated form, open **Manage packages → Load development folder** in the desktop and select `word-counter`. Change **Count each word once** and press Ctrl+Enter. Reload the manifest after changing metadata. Script edits apply on the next run.
+To inspect the generated form, open **Manage packages → Load development folder** in the desktop and select `word-counter`. Change **Count each word once** and press Ctrl+Enter (⌘Return on macOS). Reload the manifest after changing metadata. On macOS, use **File → Reload manifest** (⌘R) in the app window. Script edits apply on the next run.
 
 ## Test the ZIP
 
 Use a fresh test library for the installation. The package builder writes to the current directory. Review `included` and `excluded` before packing. The commands below expect the previous steps to have succeeded.
+
+```sh
+mocubie pack "$src" --preview --json
+mocubie pack "$src" --json
+export MOCUBIE_HOME="$(mktemp -d)"
+mocubie install ./org.example.words-0.1.0.zip --json
+mocubie verify org.example.words --json
+mocubie run "$app" --text 'red blue red' --distinct --json
+```
+
+In PowerShell, read the ZIP path from the pack result.
 
 ```powershell
 mocubie pack $src --preview --json

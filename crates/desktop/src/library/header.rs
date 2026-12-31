@@ -1,6 +1,10 @@
 //! Shared navigation for the library and package manager.
 use super::*;
 
+pub(super) fn title_bar_icon() -> Option<Icon> {
+    (!cfg!(target_os = "macos")).then(|| brand_icon(20.))
+}
+
 fn tool(id: &'static str, glyph: Glyph, label: impl Into<SharedString>, cx: &App) -> Button {
     let label = label.into();
     ui::header_button(id, cx)
@@ -47,7 +51,7 @@ impl Library {
         let width = w.bounds().size.width;
         let mut bar = h_flex().size_full().min_w_0().gap_2();
         if home {
-            bar = bar.child(brand_icon(20.));
+            bar = bar.children(title_bar_icon());
             if !self.has_catalog_apps() {
                 bar = bar.child(div().flex_1());
             } else {
@@ -58,8 +62,7 @@ impl Library {
                         v.suffix(note(key_hint("K"), cx).text_size(px(11.5)))
                     })
                     .min_h(px(32.))
-                    .px(px(11.))
-                    .rounded(px(8.));
+                    .px(px(11.));
                 bar = bar.child(
                     h_flex()
                         .flex_1()
@@ -67,20 +70,9 @@ impl Library {
                         .px(px(if width >= px(720.) { 22. } else { 6. }))
                         .justify_center()
                         .child(
-                            div()
-                                .id("search-box")
-                                .occlude()
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .min_w_0()
+                            ui::search_box("search-box", search, w, cx)
                                 .w_full()
-                                .max_w(px(408.))
-                                .rounded(px(8.))
-                                .bg(cx.theme().foreground.opacity(if cx.theme().is_dark() {
-                                    0.08
-                                } else {
-                                    0.05
-                                }))
-                                .child(search),
+                                .max_w(px(408.)),
                         ),
                 );
             }
@@ -94,11 +86,7 @@ impl Library {
                             format!("{}  {}", t("Library"), key_hint("1")),
                             cx,
                         )
-                        .on_click(cx.listener(|s, _, w, cx| {
-                            s.manage = false;
-                            w.focus(&s.focus, cx);
-                            cx.notify();
-                        })),
+                        .on_click(cx.listener(|s, _, w, cx| s.set_management(false, w, cx))),
                     )
                 })
                 .child(
@@ -111,25 +99,18 @@ impl Library {
                 .child(div().flex_1());
         }
         if !reviewing {
-            bar = bar.child(self.tools(home, cx));
+            let tools = self.tools(home, cx);
+            #[cfg(target_os = "macos")]
+            let tools = ui::header_tools("library-tools", tools, w, cx);
+            bar = bar.child(tools);
         }
         title_bar(cx)
             .on_close_window(|_, w, cx| {
-                if !w.has_active_dialog(cx)
-                    && !library_busy(cx)
-                    && !cx.global::<Desktop>().maintenance
-                {
+                if can_close_library(w, cx) {
                     w.remove_window()
                 }
             })
             .child(bar)
-    }
-
-    pub(super) fn open_tasks(&self, cx: &mut App) {
-        // Choose the tab from a fresh snapshot, even between timer ticks.
-        if let Some(open) = &cx.global::<Desktop>().open_tasks {
-            let _ = open.try_send(self.store.clone());
-        }
     }
 
     fn tools(&self, home: bool, cx: &mut Context<Self>) -> Div {
@@ -143,7 +124,11 @@ impl Library {
         } else {
             None
         };
-        let mut history = format!("{}  {}", t("History"), key_hint("H"));
+        let mut history = format!(
+            "{}  {}",
+            t("History"),
+            key_hint(&HISTORY_KEY.to_ascii_uppercase())
+        );
         if active > 0 {
             history.push_str(&format!(" · {} ({active})", t("Active")));
         }
@@ -161,17 +146,13 @@ impl Library {
                 v.child(
                     tool("manage", Glyph::FolderCog, manage, cx)
                         .when(unavailable.is_some(), |b| b.text_color(warning))
-                        .on_click(cx.listener(|s, _, w, cx| {
-                            s.manage = true;
-                            w.focus(&s.focus, cx);
-                            cx.notify()
-                        })),
+                        .on_click(cx.listener(|s, _, w, cx| s.set_management(true, w, cx))),
                 )
             })
             .child(counted_tool(
                 tool("history", Glyph::RotateCcwClock, history, cx)
                     .when(recovered > 0, |b| b.text_color(warning))
-                    .on_click(cx.listener(|s, _, _, cx| s.open_tasks(cx))),
+                    .on_click(|_, _, cx| schedule::open_tasks(cx)),
                 active,
                 cx.theme().primary,
             ))
@@ -186,6 +167,6 @@ impl Library {
                 .on_click(cx.listener(|s, _, w, cx| s.open_settings(w, cx))),
             )
             .child(crate::help::guide_button(cx))
-            .child(ui::header_separator(cx))
+            .children(ui::caption_separator(cx))
     }
 }

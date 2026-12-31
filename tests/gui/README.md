@@ -7,10 +7,20 @@ system pointer alone. On Windows the test window may briefly take focus.
 
 ## Run the suite
 
-Use PowerShell 7 from the repository root with the
+Run from the repository root with the
 [desktop build prerequisites](../../docs/contributing/README.md#build-the-desktop-and-cli)
 and a graphical session. The first build needs access to Cargo dependencies.
 The bundled cases require no Python or Node.js installation.
+
+On macOS use zsh or Bash.
+
+```sh
+./scripts/Test-MocubieUI.sh
+./scripts/Test-MocubieUI.sh --case FilePicker --theme Both
+./scripts/Test-MocubieUI.sh --case Library --theme Dark --width 680 --height 520 --offline --verbose
+```
+
+On Windows use PowerShell 7.
 
 ```powershell
 ./scripts/Test-MocubieUI.ps1
@@ -18,31 +28,41 @@ The bundled cases require no Python or Node.js installation.
 ./scripts/Test-MocubieUI.ps1 -Case Library -Theme Dark -Width 680 -Height 520 -Offline -Verbose
 ```
 
-The default runs every case in English with the light theme at 930 × 680
-logical pixels. Use `-Theme Light`, `Dark` or `Both`. Pass `-Offline` to use
-cached Cargo dependencies and `-Verbose` to see each command. The runner stops
+Both scripts build and launch the same [Rust runner](src/bin/suite.rs).
+The default runs every applicable case in English with the light theme at 930 × 680
+logical pixels. Choose Light, Dark or Both. Offline mode uses cached Cargo
+dependencies and verbose mode prints each driver command. The runner stops
 on a failed build, driver error, timeout, failed assertion or abnormal exit.
 
 | Case | Interaction |
 | --- | --- |
-| [Library](cases/Library.psd1) | Open package management in an empty library, review leftover files from the package list header, dismiss the result and return to the library. |
-| [Development](cases/Development.psd1) | Check app visibility and package filters, inspect the development environment, and verify that Manage package selects the correct package under All. |
-| [DevelopmentOnly](cases/DevelopmentOnly.psd1) | Check that a library with only hidden development packages offers only Add package on its empty home page. |
-| [HiddenApps](cases/HiddenApps.psd1) | Check an empty search, hide the last app, then restore it from package management. |
-| [Guide](cases/Guide.psd1) | Search the built-in guide and move between matches. |
-| [History](cases/History.psd1) | Check names and ID tooltips for an installation, two development copies and a missing source. Check skipped status, durations and artifact counts, then verify file actions appear only in the dialog. |
-| [Results](cases/Results.psd1) | Render a synthetic result, inspect file links and batch actions, and check that no file preview controls appear. |
-| [Batch](cases/Batch.psd1) | Check per-file reports, tables, summary and retry inputs. Remove one file and verify the list collapses to a single path. Hover and click the path to inspect the tooltip and picker, then clear it without opening the menu. |
-| [BatchFolder](cases/BatchFolder.psd1) | Check a single folder's inline path and tooltip, enable recursion and the app's skip option, then clear the folder to hide only the host's batch controls. |
-| [Skipped](cases/Skipped.psd1) | Check the single file path, the app's skip option and a skipped run's reason without outputs or errors. |
-| [Progress](cases/Progress.psd1) | Check the remaining time after the running clock and its removal on cancellation using a simulated task. |
-| [ModelDownload](cases/ModelDownload.psd1) | Check that a model transfer shows readable sizes without a task progress bar. |
-| [Recognition](cases/Recognition.psd1) | Check that single-track recognition shows a percentage without a fractional item count. |
-| [Settings](cases/Settings.psd1) | Toggle parameter memory, revisit settings, and check the language menu and switch labels in English and Simplified Chinese. |
-| [FilePicker](cases/FilePicker.psd1) | Open the mixed source menu, hover over the folder option, dismiss with Escape and check that the items disappear. |
-| [FileIcons](cases/FileIcons.psd1) | Check a mixed list of subtitles, video, an image and a folder named like a video. Reorder two rows and inspect the full paths on hover. |
-| [PathConditions](cases/PathConditions.psd1) | Switch a mixed input between a file, a directory and a missing path. Check type, extension and dependent fields after rapid edits. |
-| [Presets](cases/Presets.psd1) | Preserve a single folder path or restore the ordered file and folder list and output directory from a preset. Replace a preset and reset parameters. |
+| [Library](cases/Library.json) | Open package management in an empty library, review leftover files from the package list header, dismiss the result and return to the library. |
+| [Development](cases/Development.json) | Check app visibility and package filters, inspect the development environment, and verify that Manage package selects the correct package under All. |
+| [DevelopmentOnly](cases/DevelopmentOnly.json) | Check that a library with only hidden development packages offers only Add package on its empty home page. |
+| [HiddenApps](cases/HiddenApps.json) | Check an empty search, hide the last app, then restore it from package management. |
+| [Guide](cases/Guide.json) | Search the built-in guide and move between matches. |
+| [History](cases/History.json) | Check names and ID tooltips for an installation, two development copies and a missing source. Check skipped status, durations and artifact counts, then verify file actions appear only in the dialog. |
+| [Results](cases/Results.json) | Render a synthetic result, inspect file links and batch actions, and check that no file preview controls appear. |
+| [Batch](cases/Batch.json) | Check per-file reports, tables, summary and retry inputs. Remove one file and verify the list collapses to a single path. Hover and click the path to inspect the tooltip and picker, then clear it without opening the menu. |
+| [BatchFolder](cases/BatchFolder.json) | Check a single folder's inline path and tooltip, enable recursion and the app's skip option, then clear the folder to hide only the host's batch controls. |
+| [Skipped](cases/Skipped.json) | Check the single file path, the app's skip option and a skipped run's reason without outputs or errors. |
+| [Progress](cases/Progress.json) | Check the remaining time after the running clock and its removal on cancellation using a simulated task. |
+| [ModelDownload](cases/ModelDownload.json) | Check that a model transfer shows readable sizes without a task progress bar. |
+| [Recognition](cases/Recognition.json) | Check that single-track recognition shows a percentage without a fractional item count. |
+| [Settings](cases/Settings.json) | Toggle parameter memory, revisit settings, and check the language menu and switch labels in English and Simplified Chinese. |
+| [FilePicker](cases/FilePicker.json) | Open the mixed source menu, hover over the folder option, dismiss with Escape and check that the items disappear. |
+| [FileIcons](cases/FileIcons.json) | Check a mixed list of subtitles, video, an image and a folder named like a video. Reorder two rows and inspect the full paths on hover. |
+| [PathConditions](cases/PathConditions.json) | Switch a mixed input between a file, a directory and a missing path. Check type, extension and dependent fields after rapid edits. |
+| [Presets](cases/Presets.json) | Preserve a single folder path or restore the ordered file and folder list and output directory from a preset. Replace a preset and reset parameters. |
+| [Shortcuts](cases/macos/Shortcuts.json) | On macOS open Settings with `⌘,`, go back with ⌘[, open Task center with ⌘Y and close its window with ⌘W. |
+| [MenuBar](cases/macos/MenuBar.json) | Check the macOS menu titles, window list, Help, Services and shortcuts in English, switch to Simplified Chinese and switch back. Test library search and About. |
+| [MenuCommand](cases/macos/MenuCommand.json) | Cancel, install and remove the command in an isolated profile. Check repeated actions and cross-window exclusion. The test host never requests administrator privileges or writes to the system command directory. |
+| [MenuRun](cases/macos/MenuRun.json) | Open presets, console, package settings and Task center from an app. Reach a maintenance command's confirmation by shortcut and menu, then dismiss it without executing the command. |
+| [MenuReload](cases/macos/MenuReload.json) | Reload an edited development manifest from package settings and the app window. Check that ⌘R respects unsaved settings and only updates the active window. |
+| [MenuBusy](cases/macos/MenuBusy.json) | Check that ⌘↩ cannot cancel a simulated running task and that Cancel task becomes unavailable after use. |
+| [Materials](cases/macos/Materials.json) | Switch between opaque and frosted window backgrounds on macOS, reopen settings and check the English and Chinese menus. |
+| [LiquidGlass](cases/macos/LiquidGlass.json) | On macOS 26+ with Reduce transparency off, check native glass attachment and removal across open windows, plus search and toolbar interactions. |
+| [LongTitle](cases/macos/LongTitle.json) | Check the centered macOS app title with a long name, a development mark and all four toolbar buttons. Use `--width 560 --height 440` to inspect truncation. |
 
 ## Inspect a run
 
@@ -56,42 +76,54 @@ theme gets its own process and subdirectory, such as `FilePicker-Dark/`.
   `failure.png` frame before closing the test host.
 - Open the PNGs to review layout, colors and interaction states. The runner
   checks capture success and dimensions. It does not compare pixels against
-  baselines. Native dialogs and OS effects such as acrylic can be absent from
-  the GPUI frame.
+  baselines. Native dialogs and OS effects such as acrylic and window blur
+  can be absent from the GPUI frame. Liquid Glass renders beneath GPUI, so
+  its regions can appear black or transparent in the PNG. The glass case
+  checks that GPUI attached the native views, left 4 pt on all sides for
+  the rim and shadow, and kept the search field and toolbar buttons usable.
 
 ## Add a case
 
-Create a PowerShell data file in [cases](cases/) and pass its base name to
-`-Case`. Omit `Fixture` and `App` to open an empty library. Set only `Fixture`
-to register a Python development package with a placeholder interpreter in
-the test profile. Add `SamplePackage = $true` to include a sample installed
-package for display-only checks. To open a form, set
-`Fixture` to a directory name under [fixtures](fixtures/) and `App` to a
-manifest app ID. For the picker fixture, `SampleInputs = $true` preselects a file and a folder created in the test profile. The host reads the development manifest directly. Keep
-fixtures synthetic and avoid installing dependencies or submitting jobs.
+Create a JSON file in [cases](cases/) and pass its base name to `--case` or
+`-Case`. Platform-specific cases live under `cases/macos/` or `cases/windows/`.
+Use unique case names. The host reads a synthetic development manifest directly.
+Omit `fixture` and `app` to open an empty library. Supply a [fixture](fixtures/)
+directory name to register it and an optional app ID to open its form. Set
+`sample_package`, `sample_history` or `sample_inputs` to `true` for the relevant
+test data. On macOS, `sample_reload` opens a private development copy with a
+newer manifest on disk and a stub for the local Python version check.
+Avoid installing dependencies or submitting jobs.
 
-```powershell
-@{
-    Fixture = 'picker'
-    App = 'inspect'
-    Steps = @(
-        'click label:"Select sources"'
-        @{ Find = 'role:menuitem'; Count = 2 }
-        'move role:menuitem label:"Choose files"'
-        'screenshot files.png'
-        'key escape'
-        @{ Find = 'role:menuitem'; Count = 0 }
-    )
+```json
+{
+  "fixture": "picker",
+  "app": "inspect",
+  "steps": [
+    "click label:\"Select sources\"",
+    {"find": "role:menuitem", "count": 2},
+    "move role:menuitem label:\"Choose files\"",
+    "screenshot files.png",
+    "key escape",
+    {"find": "role:menuitem", "count": 0}
+  ]
 }
 ```
 
-Each string is one GPUI Kit driver command. Use stable IDs or role and label
-selectors. A `find` string expects exactly one visible match. Use a data
-table with `Find` and `Count` for other counts. Add `Value` to check the exact value of a single visible control or `LabelPattern` to match a changing label against a regular expression. Use `@{ TargetWindow = 2 }`
-to wait for and select the second GPUI window. Use `frame 2` for deferred
-rendering or `wait 200` for a time-dependent interaction. Keep screenshot
-names relative to the case directory. The runner closes stdin after the last
-step to exit the test host.
+Each string is one GPUI Kit driver command. Use `key secondary-a` for
+Command+A on macOS and Ctrl+A on Windows. Prefer stable IDs or role and label
+selectors. A `find` string expects one visible match. An object can set `count`
+and optionally check `value` for equality or `label_pattern` against a regular
+expression. Use `{"target_window": 2}` to wait for and select the second window.
+Use `frame 2` for deferred rendering or `wait 200` for time-dependent behavior.
+Keep screenshot names relative to the case directory. Closing stdin after the
+last step exits the test host.
+
+The macOS test host reserves a few named keys for menu tests. `key bar:en`
+and `key bar:zh` check the native menu objects on the GPUI main thread.
+`key enabled:RunApp` and `key disabled:RunApp` check whether the target
+window can dispatch the installed action. `key menu:RunApp` dispatches it
+through GPUI. Use an ordinary key command to test a real shortcut. These
+checks do not open the system menu bar or send system input.
 
 ## Maintain the test host
 

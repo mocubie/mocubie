@@ -13,6 +13,17 @@ fn interpreter_architecture_is_checked_independently_of_the_version() {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_python_matches_the_running_architecture() -> Result<()> {
+    let Some(python) = env::var_os("MOCUBIE_TEST_PYTHON") else {
+        return Ok(());
+    };
+    let runtime = json!({"type":"python","version":">=3.9"});
+    version(Path::new(&python), &runtime)?;
+    Ok(())
+}
+
 #[test]
 #[ignore = "Requires local Node.js and npm with offline lifecycle scripts enabled"]
 fn cancelling_an_active_npm_script_discards_only_the_candidate() -> Result<()> {
@@ -323,7 +334,7 @@ fn wheel(folder: &Path, variant: &str) -> Result<()> {
     let version = format!("1.0+{variant}");
     let dist = format!("backend_probe-{version}.dist-info");
     let path = folder.join(format!("backend_probe-{version}-py3-none-any.whl"));
-    let mut archive = ZipWriter::new(File::create_new(path)?);
+    let mut archive = ZipWriter::new(fs::File::create_new(path)?);
     for (name, text) in [
         (
             "backend_probe.py".into(),

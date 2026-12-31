@@ -137,7 +137,6 @@ impl Reader {
         let empty = self.query.read(cx).value().is_empty();
         let search = ui::header_search(&self.query, w, cx)
             .min_h(px(32.))
-            .rounded(px(8.))
             .prefix(icon(Glyph::Search).text_color(cx.theme().muted_foreground))
             .cleanable(true)
             .when(!empty || w.bounds().size.width > px(732.), |i| {
@@ -159,21 +158,7 @@ impl Reader {
             .min_w_0()
             .max_w(px(440.))
             .gap_1()
-            .child(
-                div()
-                    .id("guide-search")
-                    .occlude()
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .min_w_0()
-                    .flex_1()
-                    .rounded(px(8.))
-                    .bg(cx.theme().foreground.opacity(if cx.theme().is_dark() {
-                        0.08
-                    } else {
-                        0.05
-                    }))
-                    .child(search),
-            )
+            .child(ui::search_box("guide-search", search, w, cx).flex_1())
             .children([true, false].map(|back| {
                 let label = t(if back { "Previous match" } else { "Next match" });
                 ui::header_button(if back { "prev" } else { "next" }, cx)

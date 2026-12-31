@@ -29,14 +29,18 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(windows)]
-mod acrylic;
+#[cfg(any(windows, target_os = "macos"))]
+mod backdrop;
 mod dialog;
 mod document;
 mod form;
+#[cfg(target_os = "macos")]
+mod glass;
 mod help;
 mod instance;
 mod library;
+#[cfg(target_os = "macos")]
+mod macos;
 mod panels;
 mod results;
 mod schedule;
@@ -58,18 +62,28 @@ type Target = (Package, String, Value);
 #[cfg(feature = "gui-test")]
 pub static GUI_TEST_RESULT: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
 
+/// The isolated driver can inspect the installed menus through GPUI.
+#[cfg(all(feature = "gui-test", target_os = "macos"))]
+pub static GUI_TEST_MENUS: std::sync::OnceLock<fn(&mut App)> = std::sync::OnceLock::new();
+
+/// The native glass case needs an OS that can present the requested effect.
+#[cfg(all(feature = "gui-test", target_os = "macos"))]
+pub fn gui_test_glass_available() -> bool {
+    glass::supported() && !glass::reduce_transparency()
+}
+
 #[derive(Default)]
 struct Desktop {
     locale: String,
     completion_notices: bool,
     appearance: ui::Appearance,
-    #[cfg(windows)]
-    acrylic: bool,
     recovered: usize,
     library: Option<WeakEntity<Library>>,
     library_window: Option<AnyWindowHandle>,
     opening: bool,
     maintenance: bool,
+    #[cfg(target_os = "macos")]
+    cli_pending: bool,
     sessions: Vec<WeakEntity<Form>>,
     external: Option<Vec<mocubie_core::ExternalRun>>,
     open_tasks: Option<smol::channel::Sender<Store>>,
@@ -92,6 +106,10 @@ fn running(cx: &App) -> Vec<Entity<Form>> {
 
 fn library_busy(cx: &App) -> bool {
     let desktop = cx.global::<Desktop>();
+    #[cfg(target_os = "macos")]
+    if desktop.cli_pending {
+        return true;
+    }
     desktop
         .library
         .as_ref()
@@ -102,6 +120,10 @@ fn library_busy(cx: &App) -> bool {
             .iter()
             .filter_map(WeakEntity::upgrade)
             .any(|view| view.read(cx).installing.is_some())
+}
+
+fn can_close_library(w: &mut Window, cx: &mut App) -> bool {
+    !w.has_active_dialog(cx) && !library_busy(cx) && !cx.global::<Desktop>().maintenance
 }
 
 fn quit_if_idle(cx: &mut App) {
@@ -236,11 +258,7 @@ fn show(store: Store, target: Option<Target>, cx: &mut App) -> Task<anyhow::Resu
                 let packages = store.library_packages();
                 let opening = sizing::LIBRARY.open("Mocubie", cx, move |window, cx| {
                     let library = cx.new(|cx| Library::new(store, packages, dev, window, cx));
-                    window.on_window_should_close(cx, |w, cx| {
-                        !w.has_active_dialog(cx)
-                            && !library_busy(cx)
-                            && !cx.global::<Desktop>().maintenance
-                    });
+                    window.on_window_should_close(cx, can_close_library);
                     let desktop = cx.global_mut::<Desktop>();
                     desktop.library = Some(library.downgrade());
                     desktop.library_window = Some(window.window_handle());
@@ -268,23 +286,30 @@ pub fn launch(store: Store, mut target: Option<Target>) -> anyhow::Result<()> {
     mocubie_core::diagnostics::host("info", format!("desktop startup interrupted={recovered}"));
     let failure = std::rc::Rc::new(std::cell::RefCell::new(None));
     let launch_error = failure.clone();
-    gpui_kit::application()
+    let application = gpui_kit::application();
+    #[cfg(target_os = "macos")]
+    application.on_reopen(macos::reopen);
+    application
         .with_assets(assets::AllAssets)
         .with_quit_mode(QuitMode::Explicit)
         .run(move |cx| {
             gpui_kit::init(cx);
-            #[cfg(windows)]
-            acrylic::init(cx);
+            #[cfg(any(windows, target_os = "macos"))]
+            backdrop::init(cx);
             sizing::restore(&store, &preferences, cx);
             cx.set_global(Desktop {
                 completion_notices: preferences["completionNotices"] != false,
                 appearance: ui::Appearance::read(&preferences),
-                #[cfg(windows)]
-                acrylic: acrylic::requested(&preferences),
                 recovered,
                 ..Desktop::default()
             });
+            #[cfg(target_os = "macos")]
+            macos::init(cx);
             set_language(&mocubie_core::requested_locale(&preferences), cx);
+            #[cfg(all(feature = "gui-test", target_os = "macos"))]
+            if let Some(install) = GUI_TEST_MENUS.get() {
+                install(cx);
+            }
             set_theme(cx.window_appearance(), cx);
             cx.on_app_quit(|cx| {
                 sizing::flush(cx);
@@ -380,6 +405,8 @@ fn set_language(locale: &str, cx: &mut App) {
     let chinese = chinese_ui(locale);
     ZH.store(chinese, Ordering::Relaxed);
     component::set_locale(if chinese { "zh-CN" } else { "en" });
+    #[cfg(target_os = "macos")]
+    macos::menus(cx);
 }
 fn t(key: &str) -> &str {
     if ZH.load(Ordering::Relaxed) {
@@ -408,13 +435,16 @@ fn sync_system_theme(window: &mut Window, cx: &mut App) {
 }
 
 fn shell(cx: &App) -> Div {
-    v_flex()
-        .capture_key_down(|event, w, cx| {
-            if event.keystroke.key == "q" && shortcut(&event.keystroke.modifiers) {
-                cx.stop_propagation();
-                request_quit(w, cx);
-            }
-        })
+    #[cfg(target_os = "macos")]
+    let shell = macos::window_actions(v_flex(), cx);
+    #[cfg(not(target_os = "macos"))]
+    let shell = v_flex().capture_key_down(|event, w, cx| {
+        if event.keystroke.key == "q" && shortcut(&event.keystroke.modifiers) {
+            cx.stop_propagation();
+            request_quit(w, cx);
+        }
+    });
+    shell
         .size_full()
         .overflow_hidden()
         .bg(ui::window_surface(cx))
@@ -553,6 +583,17 @@ fn path_picker(directories: bool, multiple: bool) -> PathPromptOptions {
         prompt: None,
     }
 }
+
+fn save_directory() -> PathBuf {
+    let current = std::env::current_dir().unwrap_or_default();
+    // Finder launches an app bundle from /, which is not a writable destination.
+    #[cfg(target_os = "macos")]
+    if current.parent().is_none() {
+        return std::env::home_dir().unwrap_or(current);
+    }
+    current
+}
+
 fn shortcut(mods: &Modifiers) -> bool {
     if cfg!(target_os = "macos") {
         mods.platform
@@ -560,6 +601,16 @@ fn shortcut(mods: &Modifiers) -> bool {
         mods.control
     }
 }
+
+// macOS reserves ⌘H for Hide.
+const HISTORY_KEY: &str = if cfg!(target_os = "macos") { "y" } else { "h" };
+
+fn back_key(key: &Keystroke) -> bool {
+    key.key == "escape"
+        || (key.modifiers.alt && key.key == "left")
+        || (cfg!(target_os = "macos") && key.modifiers.platform && key.key == "[")
+}
+
 fn key_hint(key: &str) -> String {
     if cfg!(target_os = "macos") {
         format!("⌘{key}")

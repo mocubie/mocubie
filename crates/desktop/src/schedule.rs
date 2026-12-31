@@ -6,6 +6,29 @@ pub(super) fn active_count(cx: &App) -> usize {
     running(cx).len() + cx.global::<Desktop>().external.as_ref().map_or(0, Vec::len)
 }
 
+// Both the toolbar and the macOS menu ask the queue reader for a fresh
+// snapshot before choosing a tab. The library may have closed during a run.
+pub(super) fn open_tasks(cx: &mut App) {
+    let desktop = cx.global::<Desktop>();
+    if desktop.maintenance || desktop.quitting {
+        return;
+    }
+    let Some(open) = &desktop.open_tasks else {
+        return;
+    };
+    let store = match desktop.library.as_ref().and_then(WeakEntity::upgrade) {
+        Some(library) => library.read(cx).store.clone(),
+        None => match Store::discover() {
+            Ok(store) => store,
+            Err(error) => {
+                mocubie_core::diagnostics::host_error("cannot open task center", &error);
+                return;
+            }
+        },
+    };
+    let _ = open.try_send(store);
+}
+
 // One reader for the library badge and the task center. The queue lives at
 // the fixed library anchor even when the user moves package or data storage.
 pub(super) fn watch_queue(store: Store, cx: &mut App) {

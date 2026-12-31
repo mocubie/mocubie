@@ -152,6 +152,9 @@ fn system_exclusions_cannot_be_overridden_and_import_rejects_them() -> Result<()
     put(root, IGNORE_FILE, "!**/*\n")?;
     for name in [
         "nested/.EnV.local",
+        "nested/.DS_Store",
+        "nested/._file.txt",
+        "__MACOSX/._main.py",
         "a/.git/config",
         "node_modules/npm/cli.js",
         "a/.vEnV/run",
@@ -165,6 +168,9 @@ fn system_exclusions_cannot_be_overridden_and_import_rejects_them() -> Result<()
     for name in [
         IGNORE_FILE,
         "nested/.EnV.local",
+        "nested/.DS_Store",
+        "nested/._file.txt",
+        "__MACOSX/",
         "a/.git/",
         "node_modules/",
         "a/.vEnV/",
@@ -181,6 +187,28 @@ fn system_exclusions_cannot_be_overridden_and_import_rejects_them() -> Result<()
     let target = Scratch::new(root)?;
     assert!(extract(&archive, &target.0).is_err());
     assert!(!target.0.join("nested").exists());
+    Ok(())
+}
+
+#[test]
+fn finder_metadata_in_existing_archives_is_not_extracted() -> Result<()> {
+    let base = fixture()?;
+    let archive = base.0.join("existing.zip");
+    let mut writer = ZipWriter::new(File::create_new(&archive)?);
+    for name in [
+        "__MACOSX/._main.py",
+        ".DS_Store",
+        "data/._file.txt",
+        "main.py",
+    ] {
+        writer.start_file(name, SimpleFileOptions::default())?;
+    }
+    writer.finish()?;
+    let target = Scratch::new(&base.0)?;
+    let files = extract(&archive, &target.0)?;
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0]["path"], "main.py");
+    assert_eq!(fs::read_dir(&target.0)?.count(), 1);
     Ok(())
 }
 

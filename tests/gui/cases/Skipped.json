@@ -1,0 +1,17 @@
+{
+  "fixture": "batch",
+  "app": "folder",
+  "sample_inputs": true,
+  "steps": [
+    "wait 350",
+    {"find": "id:paths-0", "count": 1, "label_pattern": "^(?:[A-Za-z]:)?[\\\\/].+[\\\\/]home[\\\\/]sample\\.txt$"},
+    {"find": "id:file-name-0-0", "count": 0},
+    "find id:flag-2",
+    {"find": "id:flag-4", "count": 0},
+    {"find": "id:form-status", "count": 1, "label_pattern": "^skipped\\s+·\\s+141 ms$"},
+    "find label:\"The report already exists.\"",
+    {"find": "id:error-details", "count": 0},
+    "find role:button label:\"Run again\"",
+    "screenshot skipped.png"
+  ]
+}

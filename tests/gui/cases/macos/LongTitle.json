@@ -1,0 +1,33 @@
+{
+  "fixture": "long-title",
+  "app": "inspect",
+  "steps": [
+    "find id:dev-mark",
+    "find id:reload",
+    "find id:settings",
+    "find id:app-help",
+    "screenshot long-title.png",
+    "click role:button label:\"Parameter presets\"",
+    "find role:menuitem label:\"Add preset\"",
+    "key escape",
+    "click id:app-help",
+    {"target_window": 2},
+    "wait 350",
+    "find id:next",
+    "key cmd-w",
+    {"target_window": 1},
+    "key enabled:AppHelp",
+    "key f1",
+    {"target_window": 2},
+    "wait 350",
+    "find id:next",
+    "key cmd-w",
+    {"target_window": 1},
+    "find id:dev-mark",
+    "key cmd-2",
+    {"target_window": 2},
+    "find id:review-residue",
+    "key cmd-1",
+    "find id:manage"
+  ]
+}

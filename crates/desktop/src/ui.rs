@@ -87,6 +87,8 @@ pub(super) struct Appearance {
     pub theme: ThemePreference,
     pub accent: Accent,
     pub reduce_motion: bool,
+    #[cfg(any(windows, target_os = "macos"))]
+    pub material: backdrop::Material,
 }
 
 impl Appearance {
@@ -98,6 +100,8 @@ impl Appearance {
                 .find(|v| prefs["accent"] == v.key())
                 .unwrap_or_default(),
             reduce_motion: prefs["reduceMotion"] == true,
+            #[cfg(any(windows, target_os = "macos"))]
+            material: backdrop::Material::read(prefs),
         }
     }
 }
@@ -291,20 +295,29 @@ pub(super) fn selected(cx: &App) -> Hsla {
 pub(super) fn surface(cx: &App) -> Hsla {
     cx.theme().title_bar
 }
-/// The root paints the acrylic tint once behind the shell and the title bar.
+/// The root paints one tint behind both the shell and the title bar.
 pub(super) fn window_surface(cx: &App) -> Hsla {
-    #[cfg(windows)]
-    if cx.global::<Desktop>().acrylic {
+    #[cfg(any(windows, target_os = "macos"))]
+    if backdrop::current(cx) != backdrop::Material::Opaque {
         return transparent_black();
     }
     surface(cx)
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn header_tools(id: &'static str, controls: Div, w: &mut Window, cx: &mut App) -> Div {
+    if backdrop::current(cx) == backdrop::Material::LiquidGlass {
+        glass::toolbar(id, controls, w, cx)
+    } else {
+        controls
+    }
 }
 
 pub(super) fn depth(y: f32, blur: f32, alpha: f32) -> BoxShadow {
     BoxShadow::new(px(0.), px(y), Hsla::from(rgb(0x000000)).opacity(alpha)).blur_radius(px(blur))
 }
 
-const HEADER_HEIGHT: Pixels = px(52.);
+pub(super) const HEADER_HEIGHT: Pixels = px(52.);
 const HEADER_BUTTON_SIDE: Pixels = px(32.);
 const HEADER_BUTTON_RADIUS: Pixels = px(8.);
 
@@ -318,10 +331,15 @@ pub(super) fn header_button_variant(cx: &App) -> component::button::ButtonCustom
 }
 
 pub(super) fn header_button(id: &'static str, cx: &App) -> Button {
-    Button::new(id)
+    let button = Button::new(id)
         .custom(header_button_variant(cx))
         .size(HEADER_BUTTON_SIDE)
-        .rounded(HEADER_BUTTON_RADIUS)
+        .rounded(HEADER_BUTTON_RADIUS);
+    #[cfg(target_os = "macos")]
+    if backdrop::current(cx) == backdrop::Material::LiquidGlass {
+        return button.rounded(HEADER_BUTTON_SIDE / 2.);
+    }
+    button
 }
 
 pub(super) fn development_mark(id: impl Into<ElementId>, color: Hsla) -> Stateful<Div> {
@@ -342,6 +360,11 @@ pub(super) fn header_separator(cx: &App) -> Div {
         .bg(cx.theme().foreground.opacity(0.15))
 }
 
+pub(super) fn caption_separator(cx: &App) -> Option<Div> {
+    // On macOS the system controls sit on the left, before the window title.
+    (!cfg!(target_os = "macos")).then(|| header_separator(cx))
+}
+
 #[derive(IntoElement)]
 pub(super) struct WindowHeader(TitleBar);
 
@@ -349,6 +372,7 @@ pub(super) fn title_bar(cx: &App) -> WindowHeader {
     WindowHeader(
         TitleBar::new()
             .h(HEADER_HEIGHT)
+            .when(cfg!(target_os = "macos"), |bar| bar.pr(px(12.)))
             .bg(window_surface(cx))
             .border_color(transparent_black()),
     )
@@ -518,11 +542,20 @@ pub(super) fn header_tab(
     cx: &mut App,
 ) -> Stateful<Div> {
     let amount = motion(id, active, window, cx);
-    tab_body(id, label, active, amount, cx)
+    let tab = tab_body(id, label, active, amount, cx)
         .role(Role::Tab)
         .aria_selected(active)
-        .flex_shrink_0()
-        .w(px(128.))
+        .flex_shrink_0();
+    #[cfg(target_os = "macos")]
+    if backdrop::current(cx) == backdrop::Material::LiquidGlass {
+        // Keep the two tabs and the glass inset within the same 260pt strip.
+        return tab
+            .w(px(124.))
+            .h(px(32.))
+            .rounded(px(16.))
+            .bg(cx.theme().foreground.opacity(0.12 * amount));
+    }
+    tab.w(px(128.))
         .h(px(36.))
         .pt(px(2.))
         .rounded_t(CONTROL_RADIUS)
@@ -606,6 +639,33 @@ pub(super) fn path_selection_button(
 
 pub(super) fn header_search(input: &Entity<InputState>, w: &mut Window, cx: &mut App) -> Input {
     single_line(input, w, cx, true)
+}
+
+pub(super) fn search_box(
+    id: &'static str,
+    search: Input,
+    w: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    let field = div()
+        .id(id)
+        .occlude()
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .min_w_0();
+    #[cfg(target_os = "macos")]
+    if backdrop::current(cx) == backdrop::Material::LiquidGlass {
+        let content = div().w_full().min_w_0().child(search.rounded(px(16.)));
+        return field.child(glass::search("glass-search", content, w, cx));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = w;
+    field
+        .rounded(px(8.))
+        .bg(cx
+            .theme()
+            .foreground
+            .opacity(if cx.theme().is_dark() { 0.08 } else { 0.05 }))
+        .child(search.rounded(px(8.)))
 }
 
 pub(super) fn text_area(input: &Entity<TextareaState>, w: &mut Window, cx: &mut App) -> Textarea {

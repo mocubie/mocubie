@@ -58,6 +58,8 @@ impl PathLink {
     fn menu(&self, mut menu: PopupMenu) -> PopupMenu {
         let reveal = if cfg!(windows) {
             t("Show in File Explorer")
+        } else if cfg!(target_os = "macos") {
+            t("Show in Finder")
         } else {
             t("Show in folder")
         };

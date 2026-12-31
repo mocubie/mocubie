@@ -1,0 +1,13 @@
+{
+  "fixture": "results",
+  "app": "progress",
+  "steps": [
+    {"find": "id:progress-value", "count": 1, "label_pattern": "^3 / 12\\s+25%$"},
+    {"find": "id:form-status", "count": 1, "label_pattern": "^Running\\s+\\d+:\\d\\d:\\d\\d\\s+·\\s+Est\\. remaining \\d+:\\d\\d:\\d\\d$"},
+    "screenshot remaining.png",
+    "click id:run",
+    "frame 2",
+    {"find": "id:form-status", "count": 1, "label_pattern": "^Cancelling…\\s+\\d+:\\d\\d:\\d\\d$"},
+    "screenshot cancelling.png"
+  ]
+}

@@ -26,7 +26,7 @@ pub(super) fn prompt(
         };
     }
     if save {
-        let dialog = cx.prompt_for_new_path(&std::env::current_dir().unwrap_or_default(), None);
+        let dialog = cx.prompt_for_new_path(&save_directory(), None);
         cx.background_executor()
             .spawn(async move { Ok(dialog.await??.map(|path| vec![path])) })
     } else {

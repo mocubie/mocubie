@@ -400,9 +400,7 @@ impl Library {
                         )
                         .primary()
                         .disabled(self.processing())
-                        .on_click(cx.listener(|s, _, w, cx| {
-                            s.development_action(environment::Action::Load, w, cx)
-                        })),
+                        .on_click(cx.listener(|s, _, w, cx| s.load_development(w, cx))),
                     )
                 });
         }
@@ -447,9 +445,7 @@ impl Library {
             .child(
                 action("load", Glyph::FolderCode, t("Load development folder"), cx)
                     .disabled(self.processing())
-                    .on_click(cx.listener(|s, _, w, cx| {
-                        s.development_action(environment::Action::Load, w, cx)
-                    })),
+                    .on_click(cx.listener(|s, _, w, cx| s.load_development(w, cx))),
             )
             .child(
                 action(

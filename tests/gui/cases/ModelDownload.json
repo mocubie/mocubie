@@ -1,0 +1,9 @@
+{
+  "fixture": "results",
+  "app": "download",
+  "steps": [
+    {"find": "id:stage-message", "count": 1, "label_pattern": "36\\.5 / 73\\.1 MiB"},
+    {"find": "id:progress-value", "count": 0},
+    "screenshot download.png"
+  ]
+}

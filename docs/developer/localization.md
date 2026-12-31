@@ -83,7 +83,7 @@ The user can see **Grey** while the script still receives `"#808080"`. A languag
 - Translate dynamic choices in their provider via `ctx.t`. Translation resources cannot add dynamic option records.
 - Translate an entire `tags` array together. Keep shared group labels consistent. The default declaration determines group membership.
 
-Case-insensitive language matching tries the requested tag, its base language and the package default in that order. A request for the default itself uses the original. Each text and message falls back independently. A region-specific language file does not automatically serve a different region. Add a base-language file if that is the desired fallback. The script keeps the requested `ctx.locale` and its language snapshot during a run.
+Case-insensitive language matching tries the requested tag, its base language and the package default in that order. For Chinese system tags that include a script, Mocubie also tries the conventional spelling for the same region before the base language. For example, macOS `zh-Hans-CN` tries `zh-Hans-CN`, `zh-CN`, `zh`, then the default. A request for the default itself uses the original. Each text and message falls back independently. A region-specific language file does not automatically serve a different region. Add a base-language file if that is the desired fallback. The script keeps the requested `ctx.locale` and its language snapshot during a run.
 
 ## Format script messages
 

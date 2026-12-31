@@ -165,6 +165,8 @@ mod platform {
             }
             result.assume_init()
         };
+        // The two fields independently vary between u32 and u64 across Unix targets.
+        #[allow(clippy::useless_conversion)]
         Ok(u64::from(stat.f_bavail).saturating_mul(u64::from(stat.f_frsize)))
     }
 

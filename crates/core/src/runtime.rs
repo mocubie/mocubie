@@ -4,8 +4,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashMap},
-    env,
-    fs::{self, File},
+    env, fs,
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::AtomicBool,
@@ -13,6 +12,8 @@ use std::{
 
 mod development;
 mod groups;
+#[cfg(target_os = "macos")]
+mod nvm;
 pub(crate) mod preparation;
 mod requirements;
 use preparation::{Phase, Preparation};
@@ -43,7 +44,7 @@ pub(crate) struct Environment {
     pub interpreter: PathBuf,
     pub node_modules: Option<PathBuf>,
     pub local_dependencies: bool,
-    _lease: File,
+    _lease: state::Lease,
 }
 
 pub(crate) fn compatible_platform(m: &Value) -> Result<()> {
@@ -72,6 +73,23 @@ fn executable(name: &str) -> String {
     format!("{name}{}", env::consts::EXE_SUFFIX)
 }
 
+fn is_executable(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::{ffi::CString, os::unix::ffi::OsStrExt};
+        let Ok(path) = CString::new(path.as_os_str().as_bytes()) else {
+            return false;
+        };
+        // SAFETY: access only borrows this NUL-terminated path for the call.
+        unsafe { libc::access(path.as_ptr(), libc::X_OK) == 0 }
+    }
+    #[cfg(not(unix))]
+    true
+}
+
 fn detect(excluded: &Path, name: &str, configured: Option<&str>) -> Result<PathBuf> {
     ensure!(
         !name.is_empty()
@@ -83,15 +101,15 @@ fn detect(excluded: &Path, name: &str, configured: Option<&str>) -> Result<PathB
     let cwd = dunce::canonicalize(env::current_dir()?)?;
     let permitted = |path: &Path| {
         path.is_absolute()
-            && path.is_file()
+            && is_executable(path)
             && !path.starts_with(excluded)
             && path.parent() != Some(cwd.as_path())
     };
     if let Some(path) = configured.filter(|s| !s.is_empty()) {
         let path = PathBuf::from(path);
         ensure!(
-            path.is_absolute() && path.is_file(),
-            "Configured {name} executable is missing"
+            path.is_absolute() && is_executable(&path),
+            "Configured {name} executable is missing or cannot be executed"
         );
         let resolved = dunce::canonicalize(&path).unwrap_or(path);
         ensure!(
@@ -102,6 +120,11 @@ fn detect(excluded: &Path, name: &str, configured: Option<&str>) -> Result<PathB
     }
     let mut dirs: Vec<PathBuf> =
         env::split_paths(&env::var_os("PATH").unwrap_or_default()).collect();
+    #[cfg(target_os = "macos")]
+    if name == "node" {
+        // Finder doesn't run a shell. Keep explicit settings and PATH ahead of nvm.
+        dirs.extend(nvm::default_bin());
+    }
     if let Some(home) = dirs::home_dir() {
         dirs.push(home.join(".local/bin"));
     }
@@ -130,13 +153,15 @@ fn detect(excluded: &Path, name: &str, configured: Option<&str>) -> Result<PathB
 }
 
 fn command(path: &Path) -> Command {
-    let mut cmd = Command::new(path);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(path);
         cmd.creation_flags(0x08000000);
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    Command::new(path)
 }
 
 fn invoke(cmd: &mut Command) -> Result<String> {
@@ -228,10 +253,14 @@ fn version(path: &Path, runtime: &Value) -> Result<String> {
     let version = if runtime["type"] == "nodejs" {
         node_version(path)?
     } else {
-        let output = invoke(command(path).args([
-            "-I", "-B", "-c",
-            "import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform().split('-')[-1])",
-        ]))?;
+        // Universal 2 reports the distribution's architectures through sysconfig.
+        // On macOS check the running interpreter's slice instead.
+        let probe = if cfg!(target_os = "macos") {
+            "import sys, platform; print(sys.version.split()[0], platform.machine())"
+        } else {
+            "import sys, sysconfig; print(sys.version.split()[0], sysconfig.get_platform().split('-')[-1])"
+        };
+        let output = invoke(command(path).args(["-I", "-B", "-c", probe]))?;
         let (number, arch) = output
             .split_once(' ')
             .context("Invalid Python version or architecture")?;
@@ -894,7 +923,7 @@ pub(crate) fn programs(pkg: &Package, id: &str, settings: &Value) -> Result<Valu
                 .and_then(|id| settings[id].as_str());
             let program = detect(&pkg.root, other, other_path).ok()?;
             let path = program.parent()?.join(executable(name));
-            path.is_file().then_some(path)
+            is_executable(&path).then_some(path)
         });
         let path = if let (None, Some(path)) = (explicit, sibling) {
             Ok(path)

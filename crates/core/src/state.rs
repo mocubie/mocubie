@@ -111,6 +111,16 @@ pub(crate) fn lock(dir: &Path, name: &str) -> Result<File> {
         .open(dir.join(format!(".{name}.lock")))?)
 }
 
+/// A concurrent process launch can briefly duplicate a Unix file descriptor.
+/// Unlock at the end of the lease instead of waiting for the last copy to close.
+pub(crate) struct Lease(pub(crate) File);
+
+impl Drop for Lease {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub(crate) fn update(path: &Path, edit: impl FnOnce(&mut Value) -> Result<()>) -> Result<()> {
     let guard = lock(path.parent().unwrap(), "state")?;
     guard.lock()?;

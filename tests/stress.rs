@@ -7,6 +7,7 @@ use std::{
     fs::{self, File},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::atomic::{AtomicUsize, Ordering},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -112,9 +113,11 @@ impl Drop for Worker {
 
 impl Sandbox {
     fn new(block_logs: bool) -> Result<Self> {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
         let name = format!(
-            "stress-{}-{}",
+            "stress-{}-{}-{}",
             std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
             SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos()
         );
         let root = Path::new(env!("CARGO_MANIFEST_DIR"))

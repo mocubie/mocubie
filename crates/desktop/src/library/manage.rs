@@ -289,13 +289,7 @@ impl Library {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let desktop = cx.global::<Desktop>();
-        if self.busy()
-            || self.review.is_some()
-            || desktop.maintenance
-            || desktop.quitting
-            || w.has_active_dialog(cx)
-        {
+        if !self.can_start_action(w, cx) {
             return;
         }
         if let Some(path) = single_zip(files.paths()) {
@@ -310,7 +304,7 @@ impl Library {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.busy() || self.review.is_some() {
+        if !self.can_start_action(w, cx) {
             return;
         }
         let dialog = cx.prompt_for_paths(path_picker(false, false));

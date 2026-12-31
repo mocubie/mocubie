@@ -1,0 +1,19 @@
+{
+  "fixture": "picker",
+  "steps": [
+    "click id:manage",
+    "wait 250",
+    "find id:load",
+    "find id:dev-environment",
+    "click id:packages-installed",
+    "find id:install",
+    {"find": "id:dev-environment", "count": 0},
+    "click id:packages-all",
+    "find id:dev-environment",
+    "click id:back",
+    "find id:install",
+    {"find": "id:load", "count": 0},
+    {"find": "id:reset-search", "count": 0},
+    "screenshot empty.png"
+  ]
+}

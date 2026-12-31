@@ -1,0 +1,13 @@
+{
+  "steps": [
+    "click id:host-guide",
+    {"target_window": 2},
+    "wait 350",
+    "key secondary-f",
+    "type app",
+    "wait 250",
+    "click id:next",
+    "screenshot guide-search.png",
+    "click id:prev"
+  ]
+}

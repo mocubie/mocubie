@@ -1,0 +1,27 @@
+{
+  "steps": [
+    "click id:preferences",
+    "click id:section-1",
+    "find role:button label:\"Background material · Opaque\"",
+    "click id:backgroundMaterial",
+    "find role:menuitem label:\"Opaque\"",
+    "screenshot materials.png",
+    "click role:menuitem label:\"Frosted glass\"",
+    "wait 250",
+    "find role:button label:\"Background material · Frosted glass\"",
+    "screenshot frosted.png",
+    "click id:back",
+    "click id:preferences",
+    "click id:section-0",
+    "click id:locale",
+    "click role:menuitem label:\"简体中文\"",
+    "click id:section-1",
+    "find role:button label:\"背景材质 · 磨砂玻璃\"",
+    "click id:backgroundMaterial",
+    "screenshot materials-zh.png",
+    "click role:menuitem label:\"不透明\"",
+    "wait 250",
+    "find role:button label:\"背景材质 · 不透明\"",
+    "screenshot opaque.png"
+  ]
+}

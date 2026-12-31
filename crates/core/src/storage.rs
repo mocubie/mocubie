@@ -15,7 +15,6 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
     env,
-    fs::File,
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -186,7 +185,7 @@ impl Store {
         config
     }
 
-    fn coordinate(&self, exclusive: bool) -> Result<File> {
+    fn coordinate(&self, exclusive: bool) -> Result<state::Lease> {
         // A process may have exited midway through a multi-directory purge.
         // Only post-commit trash can safely wait for a locked file to close.
         loop {
@@ -209,7 +208,7 @@ impl Store {
         }
     }
 
-    fn lock_locator(&self, exclusive: bool) -> Result<File> {
+    fn lock_locator(&self, exclusive: bool) -> Result<state::Lease> {
         let guard = state::lock(&self.anchor, "storage")?;
         if exclusive {
             guard
@@ -220,6 +219,7 @@ impl Store {
                 .try_lock_shared()
                 .context("Storage maintenance in progress")?;
         }
+        let guard = state::Lease(guard);
         ensure!(
             state::read(&self.anchor.join("storage.json"))? == self.locator,
             "Storage changed. Reopen the library to use its current location"
@@ -227,7 +227,7 @@ impl Store {
         Ok(guard)
     }
 
-    pub(crate) fn storage_lock(&self, exclusive: bool) -> Result<File> {
+    pub(crate) fn storage_lock(&self, exclusive: bool) -> Result<state::Lease> {
         let guard = self.coordinate(exclusive)?;
         if self.locator["revision"].is_string() {
             for path in [&self.root, &self.packages, &self.data] {

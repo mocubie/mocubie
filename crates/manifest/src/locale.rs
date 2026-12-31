@@ -33,7 +33,25 @@ fn chain(requested: Option<&str>, default: &str) -> Vec<String> {
     let mut tags = Vec::new();
     if let Some(requested) = requested.filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case(default))
     {
-        tags.push(requested.to_ascii_lowercase());
+        let exact = requested.to_ascii_lowercase();
+        // macOS includes the script in Chinese system language tags. Match
+        // the same region's conventional spelling without crossing scripts
+        // or regions, and keep the full requested tag for ctx.locale.
+        let regional = match exact.as_str() {
+            "zh-hans-cn" => Some("zh-cn"),
+            "zh-hans-sg" => Some("zh-sg"),
+            "zh-hant-tw" => Some("zh-tw"),
+            "zh-hant-hk" => Some("zh-hk"),
+            "zh-hant-mo" => Some("zh-mo"),
+            _ => None,
+        };
+        tags.push(exact);
+        if let Some(tag) = regional {
+            tags.push(tag.to_owned());
+            if tag == default {
+                return tags;
+            }
+        }
         if let Some((base, _)) = requested.split_once('-')
             && !base.eq_ignore_ascii_case(default)
         {

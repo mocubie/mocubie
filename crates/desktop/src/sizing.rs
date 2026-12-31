@@ -111,6 +111,9 @@ impl Role {
             window_min_size: Some(MINIMUM),
             titlebar: Some(TitlebarOptions {
                 title: Some(title.to_owned().into()),
+                // The kit's default traffic lights assume its shorter, 34pt title bar.
+                #[cfg(target_os = "macos")]
+                traffic_light_position: Some(point(px(12.), (ui::HEADER_HEIGHT - px(14.)) / 2.)),
                 ..TitleBar::title_bar_options()
             }),
             ..TitleBar::window_options()

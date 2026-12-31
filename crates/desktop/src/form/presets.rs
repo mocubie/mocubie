@@ -1,60 +1,90 @@
 use super::*;
+#[cfg(not(target_os = "macos"))]
+use component::menu::DropdownMenu;
 use component::{
     checkbox::Checkbox,
     dialog::{DialogEntrance, DialogFooter},
-    menu::{DropdownMenu, PopupMenuItem},
+    menu::{PopupMenu, PopupMenuItem},
 };
 
 impl Form {
     pub(super) fn preset_button(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let owner = cx.entity();
         let label = t("Parameter presets");
-        ui::header_button("preset-menu", cx)
+        let trigger = ui::header_button("preset-menu", cx)
             .icon(icon(Glyph::FilePen))
             .accessibility_label(label)
-            .tooltip(label)
-            .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, w, cx| {
-                let form = owner.read(cx);
-                let mut menu = menu
-                    .accessibility_label(t("Parameter presets"))
-                    .min_w(px(196.))
-                    .max_w(px(328.))
-                    .scrollable(true)
-                    .item(
-                        PopupMenuItem::new(t("Reset parameters"))
-                            .icon(Glyph::RotateCcw)
-                            .on_click(
-                                w.listener_for(&owner, |s, _, w, cx| s.apply_preset("", w, cx)),
-                            ),
-                    );
-                for (name, _) in entries(&form.presets) {
-                    let name = name.clone();
-                    menu = menu.item(PopupMenuItem::new(name.clone()).on_click(
-                        w.listener_for(&owner, move |s, _, w, cx| s.apply_preset(&name, w, cx)),
-                    ));
-                }
-                menu.separator()
-                    .item(
-                        PopupMenuItem::new(t("Add preset"))
-                            .icon(Glyph::Plus)
-                            .on_click(w.listener_for(&owner, |s, _, w, cx| {
-                                w.focus(&s.focus, cx);
-                                let has_paths = entries(&s.entry()["inputs"])
-                                    .chain(entries(&s.entry()["params"]))
-                                    .any(|(_, field)| Store::can_save_path(field));
-                                add_dialog(cx.entity(), has_paths, w, cx)
-                            })),
-                    )
-                    .item(
-                        PopupMenuItem::new(t("Manage presets"))
-                            .icon(Glyph::ListOrdered)
-                            .on_click(w.listener_for(&owner, |s, _, w, cx| {
-                                w.focus(&s.focus, cx);
-                                manage_dialog(cx.entity(), w, cx)
-                            })),
-                    )
-            })
-            .on_open_change(cx.listener(|s, open, _, _| s.presets_open = *open))
+            .tooltip(label);
+        let build = move |menu: PopupMenu, w: &mut Window, cx: &mut Context<PopupMenu>| {
+            let form = owner.read(cx);
+            let mut menu = menu
+                .accessibility_label(t("Parameter presets"))
+                .min_w(px(196.))
+                .max_w(px(328.))
+                .scrollable(true)
+                .item(
+                    PopupMenuItem::new(t("Reset parameters"))
+                        .icon(Glyph::RotateCcw)
+                        .on_click(w.listener_for(&owner, |s, _, w, cx| s.apply_preset("", w, cx))),
+                );
+            for (name, _) in entries(&form.presets) {
+                let name = name.clone();
+                menu = menu.item(PopupMenuItem::new(name.clone()).on_click(
+                    w.listener_for(&owner, move |s, _, w, cx| s.apply_preset(&name, w, cx)),
+                ));
+            }
+            menu.separator()
+                .item(
+                    PopupMenuItem::new(t("Add preset"))
+                        .icon(Glyph::Plus)
+                        .on_click(w.listener_for(&owner, |s, _, w, cx| {
+                            w.focus(&s.focus, cx);
+                            let has_paths = entries(&s.entry()["inputs"])
+                                .chain(entries(&s.entry()["params"]))
+                                .any(|(_, field)| Store::can_save_path(field));
+                            add_dialog(cx.entity(), has_paths, w, cx)
+                        })),
+                )
+                .item(
+                    PopupMenuItem::new(t("Manage presets"))
+                        .icon(Glyph::ListOrdered)
+                        .on_click(w.listener_for(&owner, |s, _, w, cx| {
+                            w.focus(&s.focus, cx);
+                            manage_dialog(cx.entity(), w, cx)
+                        })),
+                )
+        };
+        #[cfg(not(target_os = "macos"))]
+        let menu = trigger.dropdown_menu_with_anchor(Anchor::TopRight, build);
+        // A controlled popover lets the native menu open the same dropdown as
+        // the toolbar. Keep its keyboard selection across progress updates.
+        #[cfg(target_os = "macos")]
+        let menu = component::popover::Popover::new("preset-popover")
+            .appearance(false)
+            .overlay_closable(false)
+            .trigger(trigger)
+            .anchor(Anchor::TopRight)
+            .open(self.presets_open)
+            .content(move |_, w, cx| {
+                let popover = cx.weak_entity();
+                let state = w.use_state(cx, |w, cx| {
+                    let menu = PopupMenu::build(w, cx, &build);
+                    w.subscribe(&menu, cx, move |_, _: &DismissEvent, w, cx| {
+                        _ = popover.update(cx, |s, cx| s.dismiss(w, cx));
+                    })
+                    .detach();
+                    // Controlled popovers move focus after layout.
+                    cx.defer_in(w, |menu: &mut Entity<PopupMenu>, w, cx| {
+                        menu.focus_handle(cx).focus(w, cx)
+                    });
+                    menu
+                });
+                state.read(cx).clone()
+            });
+        menu.on_open_change(cx.listener(|s, open, _, cx| {
+            s.presets_open = *open;
+            cx.notify();
+        }))
     }
 
     fn apply_preset(&mut self, name: &str, w: &mut Window, cx: &mut Context<Self>) {

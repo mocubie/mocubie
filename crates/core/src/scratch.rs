@@ -2,6 +2,7 @@
 //! the app's scratch directory, including while resolving options or waiting.
 use crate::{
     Scratch, Store,
+    state::Lease,
     storage::{inspect_regular, receipts},
 };
 use anyhow::{Result, ensure};
@@ -16,7 +17,7 @@ pub(crate) struct RunScratch {
     pub(crate) directory: PathBuf,
     identity: Value,
     receipt: PathBuf,
-    lease: Option<File>,
+    lease: Option<Lease>,
 }
 
 fn remove(directory: &Path, receipt: &Path, identity: &Value) -> Result<()> {
@@ -71,7 +72,7 @@ impl Store {
             return Err(err);
         }
         let run = RunScratch {
-            lease: Some(file),
+            lease: Some(Lease(file)),
             receipt,
             identity,
             directory: directory.0.clone(),

@@ -1,0 +1,9 @@
+{
+  "fixture": "results",
+  "app": "recognize",
+  "steps": [
+    {"find": "id:progress-value", "count": 1, "label_pattern": "^42%$"},
+    {"find": "id:stage-message", "count": 0},
+    "screenshot recognize.png"
+  ]
+}

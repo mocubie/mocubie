@@ -749,10 +749,7 @@ fn export_csv(form: &Form, table: &Entity<State>, cx: &mut Context<Form>) {
     let id = model.id.clone();
     let state = table.downgrade();
     let body = snapshot(form, model, None, true);
-    let dialog = cx.prompt_for_new_path(
-        &std::env::current_dir().unwrap_or_default(),
-        Some(&format!("{id}.csv")),
-    );
+    let dialog = cx.prompt_for_new_path(&save_directory(), Some(&format!("{id}.csv")));
     cx.spawn(async move |weak, cx| {
         let result: anyhow::Result<bool> = async {
             let Some(mut file) = dialog.await?? else {

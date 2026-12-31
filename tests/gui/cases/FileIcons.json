@@ -1,0 +1,24 @@
+{
+  "fixture": "picker",
+  "app": "icons",
+  "steps": [
+    "wait 350",
+    "find label:\"Selected 4 items\"",
+    {"find": "id:file-name-0-0", "count": 1, "label_pattern": "^S01E01\\.eng\\.sup$"},
+    {"find": "id:file-name-0-1", "count": 1, "label_pattern": "^Extras\\.2026\\.mp4$"},
+    {"find": "id:file-name-0-2", "count": 1, "label_pattern": "^S01E01\\.A\\.Long\\.Journey\\.Through\\.The\\.Mountains\\.2160p\\.HDR\\.Directors\\.Cut\\.mkv$"},
+    {"find": "id:file-name-0-3", "count": 1, "label_pattern": "^poster\\.png$"},
+    "screenshot files.png",
+    "move id:file-name-0-2",
+    "wait 1000",
+    "screenshot video-path.png",
+    "click id:file-0-0-1",
+    "wait 350",
+    {"find": "id:file-name-0-0", "count": 1, "label_pattern": "^Extras\\.2026\\.mp4$"},
+    {"find": "id:file-name-0-1", "count": 1, "label_pattern": "^S01E01\\.eng\\.sup$"},
+    "screenshot reordered.png",
+    "move id:file-name-0-0",
+    "wait 1000",
+    "screenshot folder-path.png"
+  ]
+}

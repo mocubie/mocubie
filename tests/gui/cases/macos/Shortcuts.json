@@ -1,0 +1,27 @@
+{
+  "steps": [
+    "find id:manage",
+    {"find": "id:history", "count": 1, "label_pattern": "⌘Y"},
+    "key cmd-2",
+    "find id:review-residue",
+    "key cmd-[",
+    "find id:manage",
+    "key cmd-,",
+    "wait 250",
+    "find id:remember-parameters",
+    "key cmd-[",
+    "find id:manage",
+    "key cmd-y",
+    {"target_window": 2},
+    "wait 300",
+    "find role:button label:\"Clear history\"",
+    "screenshot tasks.png",
+    "key cmd-w",
+    {"target_window": 1},
+    "find id:manage",
+    "click id:host-guide",
+    {"target_window": 2},
+    "wait 350",
+    "find id:next"
+  ]
+}

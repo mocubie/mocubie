@@ -29,7 +29,7 @@ Choose the relevant command. Updates and rebuilds can run dependency installers.
 
 For managed execution, install uv or select its executable in **Settings → Environment**. Mocubie uses uv to provision a compatible managed Python and a separate virtual environment. With no `dependencies` key, a root `requirements.txt` is discovered automatically. Local requirements and constraint includes are tracked recursively. Keep these files inside the package. Remote references and environment substitutions are handled at install time.
 
-For local development, `mocubie dev $src --local --json` selects the folder's `.venv`. To choose an existing interpreter, use `mocubie dev $src --local --python C:\work\env\Scripts\python.exe --json`. The runtime still needs to match the declared version and platform. Manage local dependencies yourself.
+For local development, `mocubie dev "$src" --local --json` selects the folder's `.venv`. To choose an existing interpreter, pass `--python "$HOME/work/env/bin/python"` on macOS or `--python C:\work\env\Scripts\python.exe` on Windows. The running interpreter must match the package's declared version and the host architecture. Manage local dependencies yourself.
 
 ### Node.js
 
@@ -38,6 +38,10 @@ Use a compatible Node.js installation with synchronous module hooks. The minimum
 Managed mode resolves third-party modules from an isolated `node_modules`. Relative imports still load the working source. The host clears `NODE_PATH` and `NODE_OPTIONS`, and handles static imports, dynamic imports and CommonJS loads with module hooks. Prefer normal imports. For ESM resolution use `import.meta.resolve()`. A standalone CommonJS `require.resolve()` query can disagree with managed loading.
 
 Local mode uses the source's existing `node_modules`, including explicitly linked dependencies. Missing local environments do not fall back to other copies. Module isolation does not restrict what code can do with the user's account.
+
+### Runtime discovery on macOS
+
+Check `mocubie doctor --json` in a terminal and **Settings → Environment** in the app. A configured path takes precedence over PATH. Finder launches do not load your shell profile. Mocubie also checks the default nvm alias under `$NVM_DIR` or `~/.nvm` for Node.js, then searches `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. For example, `nvm alias default 22` selects the highest installed 22.x version for this fallback. The host never runs nvm or activates a shell. Use an explicit executable path for a custom installation. Changing nvm's default leaves existing working package bindings intact.
 
 ## Python dependency groups
 

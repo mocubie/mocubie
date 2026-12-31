@@ -20,10 +20,26 @@ macro_rules! book {
 }
 
 pub(super) fn guide(locale: &str) -> Document {
+    #[cfg(not(target_os = "macos"))]
     let text = if chinese_ui(locale) {
         book!(".zh-CN.md")
     } else {
         book!(".md")
+    };
+    #[cfg(target_os = "macos")]
+    let text = {
+        use std::sync::LazyLock;
+        // Substitute before indexing so heading ranges and search hits still
+        // use the displayed byte offsets. Never rewrite package help.
+        fn shortcuts(text: &str) -> String {
+            text.replace("Ctrl+H", "⌘Y")
+                .replace("Ctrl+", "⌘")
+                .replace("Alt+Left", "⌘[")
+                .replace("Alt+左方向键", "⌘[")
+        }
+        static EN: LazyLock<String> = LazyLock::new(|| shortcuts(book!(".md")));
+        static ZH: LazyLock<String> = LazyLock::new(|| shortcuts(book!(".zh-CN.md")));
+        if chinese_ui(locale) { &*ZH } else { &*EN }
     };
     Document::embedded("user-guide", t("User guide"), text)
 }
@@ -31,6 +47,22 @@ pub(super) fn guide(locale: &str) -> Document {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_guide_follows_the_platform_shortcuts() {
+        for locale in ["en", "zh-CN"] {
+            let guide = guide(locale).read().unwrap();
+            assert!(
+                guide
+                    .text
+                    .contains(&crate::key_hint(&crate::HISTORY_KEY.to_uppercase()))
+            );
+            assert!(guide.text.contains("⌘["));
+            assert!(guide.text.contains("⌘K"));
+            assert!(!guide.text.contains("Ctrl+"));
+        }
+    }
 
     #[test]
     fn editions_share_anchors_and_fall_back_to_english() {

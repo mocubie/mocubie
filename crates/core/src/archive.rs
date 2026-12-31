@@ -91,7 +91,6 @@ fn excluded(name: &str) -> bool {
             | ".pypirc"
             | ".env"
             | ".mocubieignore"
-            | ".ds_store"
     ) || lower.starts_with(".env.")
         || lower.ends_with(".pyc")
         || lower.ends_with(".pyo")
@@ -180,6 +179,11 @@ fn extract(zip: &Path, target: &Path) -> Result<Vec<Value>> {
                 && seen.insert(name.to_lowercase()),
             "Unsafe or duplicate ZIP entry {name}"
         );
+        // Older archives may contain Finder sidecars. Validate their paths
+        // like any other member, then skip them without extracting the data.
+        if name.split('/').any(mocubie_runner::is_finder_metadata) {
+            continue;
+        }
         let path = target.join(name);
         if file.is_dir() {
             fs::create_dir_all(path)?;
@@ -356,7 +360,7 @@ impl Store {
         Ok((display.manifest, staged.sha256))
     }
 
-    pub(crate) fn lease(&self, key: &str, exclusive: bool) -> Result<File> {
+    pub(crate) fn lease(&self, key: &str, exclusive: bool) -> Result<state::Lease> {
         let guard = state::lock(&self.packages.join(".locks"), key)?;
         if exclusive {
             guard
@@ -365,7 +369,7 @@ impl Store {
         } else {
             guard.lock_shared()?;
         }
-        Ok(guard)
+        Ok(state::Lease(guard))
     }
 
     pub fn install(&self, zip: &Path) -> Result<Package> {
@@ -443,7 +447,7 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn current_lease(&self, pkg: &Package) -> Result<File> {
+    pub(crate) fn current_lease(&self, pkg: &Package) -> Result<state::Lease> {
         let lease = self.lease(&pkg.key(), false)?;
         self.ensure_current(pkg)?;
         Ok(lease)

@@ -11,6 +11,8 @@ Press **Ctrl+K** in the library to search by name or tag. Combine the search wit
 - Right-click an app to hide it. Restore it under **Manage packages → Included apps**.
 - Click an app or select it with the arrow keys and press **Enter**. To compare two sets of parameters, **Shift+click** the app or press **Shift+Enter** to open a separate window. Give each run a different output path.
 
+On macOS, the app icon and name appear together in the center of the title bar. A hammer beside the name identifies a development copy.
+
 ## Choose files and options {#form-inputs}
 
 Use the file or folder button beside an input, or drop files onto the input itself. A dashed outline marks the target. A red outline warns that you are dropping several files onto a single-file input.
