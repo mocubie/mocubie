@@ -80,11 +80,24 @@ fn read(
     load().context(MANIFEST)
 }
 
+/// Each manifest or language resource has its own section origins.
+pub(crate) type Origins = HashMap<String, String>;
+
+pub(crate) fn location(origins: &Origins, pointer: &str) -> String {
+    let mut prefix = pointer;
+    while !prefix.is_empty() {
+        if let Some(source) = origins.get(prefix) {
+            return format!("{source} {pointer}");
+        }
+        prefix = prefix.rsplit_once('/').map_or("", |(path, _)| path);
+    }
+    pointer.to_owned()
+}
+
 pub(crate) struct Loader<'a> {
     root: PathBuf,
     resources: Option<&'a RefCell<BTreeSet<PathBuf>>>,
-    // JSON pointer prefixes identify the original submanifest for diagnostics.
-    origins: HashMap<String, String>,
+    origins: Origins,
     // Keep synthesized labels out of the original declarations.
     option_labels: Vec<String>,
     // Expanded attribute pointer -> declaration pointer, including nested fields.
@@ -162,28 +175,38 @@ impl Loader<'_> {
             .with_context(|| InvalidMetadata(format!("invalid YAML in {name}")))
     }
 
-    fn section(&mut self, value: &mut Value, pointer: &str) -> Result<()> {
-        if let Some(source) = value["source"].as_str() {
-            let loaded = self.read(source).with_context(|| pointer.to_owned())?;
+    /// Both schemas allow a source in just these positions. In particular,
+    /// a field named `source` inside a section is still an ordinary field.
+    pub(crate) fn expand_sections(&self, document: &mut Value) -> Result<Origins> {
+        let mut origins = Origins::new();
+        let mut expand = |value: &mut Value, pointer: String| -> Result<()> {
+            let Some(source) = value["source"].as_str() else {
+                return Ok(());
+            };
+            let loaded = self.read(source).with_context(|| pointer.clone())?;
             ensure!(
                 !loaded["source"].is_string(),
-                "{source}: {pointer} cannot forward to another submanifest"
+                "{source}: {pointer} cannot forward to another source file"
             );
-            self.origins.insert(pointer.to_owned(), source.to_owned());
+            origins.insert(pointer, source.to_owned());
             *value = loaded;
+            Ok(())
+        };
+        for key in ["definitions", "settings"] {
+            if let Some(value) = document.get_mut(key) {
+                expand(value, format!("/{key}"))?;
+            }
         }
-        Ok(())
+        if let Some(apps) = document.get_mut("apps").and_then(Value::as_object_mut) {
+            for (id, app) in apps {
+                expand(app, format!("/apps/{id}"))?;
+            }
+        }
+        Ok(origins)
     }
 
     pub(crate) fn location(&self, pointer: &str) -> String {
-        let mut prefix = pointer;
-        while !prefix.is_empty() {
-            if let Some(source) = self.origins.get(prefix) {
-                return format!("{source} {pointer}");
-            }
-            prefix = prefix.rsplit_once('/').map_or("", |(path, _)| path);
-        }
-        pointer.to_owned()
+        location(&self.origins, pointer)
     }
 
     fn validate_schema(&self, manifest: &Value) -> Result<()> {
@@ -221,14 +244,7 @@ impl Loader<'_> {
             self.resource(path).context("icon")?;
         }
         self.dependency_files(manifest)?;
-        for key in ["definitions", "settings"] {
-            if let Some(value) = manifest.get_mut(key) {
-                self.section(value, &format!("/{key}"))?;
-            }
-        }
-        for (id, app) in manifest["apps"].as_object_mut().unwrap() {
-            self.section(app, &format!("/apps/{id}"))?;
-        }
+        self.origins = self.expand_sections(manifest)?;
         if !self.origins.is_empty() {
             self.validate_schema(manifest)?;
         }

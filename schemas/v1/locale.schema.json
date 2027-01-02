@@ -9,19 +9,22 @@
     "tags": {"$ref": "#/$defs/tags"},
     "apps": {
       "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
-      "additionalProperties": {"$ref": "#/$defs/entry", "properties": {"group": false}}
-    },
-    "settings": {
-      "type": "object", "additionalProperties": false,
-      "properties": {
-        "fields": {"$ref": "#/$defs/fields"},
-        "commands": {
-          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
-          "additionalProperties": {"$ref": "#/$defs/entry", "properties": {"runLabel": false, "tags": false}}
-        }
+      "additionalProperties": {
+        "if": {"required": ["source"]},
+        "then": {"$ref": "#/$defs/source"},
+        "else": {"$ref": "#/$defs/app"}
       }
     },
-    "definitions": {"$ref": "#/$defs/fields"},
+    "settings": {
+      "if": {"required": ["source"]},
+      "then": {"$ref": "#/$defs/source"},
+      "else": {"$ref": "#/$defs/settings"}
+    },
+    "definitions": {
+      "if": {"required": ["source"], "properties": {"source": {"type": "string"}}},
+      "then": {"$ref": "#/$defs/source"},
+      "else": {"$ref": "#/$defs/fields"}
+    },
     "dependencies": {
       "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
       "additionalProperties": {
@@ -44,15 +47,37 @@
       }
     },
     "messages": {
-      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
-      "additionalProperties": {"$ref": "#/$defs/text"},
-      "description": "Messages for ctx.t(). Use {name} for parameters and {{ or }} for literal braces."
+      "description": "Messages for ctx.t(), inline or split across files with distinct message IDs.",
+      "if": {"type": "array"},
+      "then": {"minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/source"}},
+      "else": {"$ref": "#/$defs/messages"}
     }
   },
   "$defs": {
     "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$"},
     "text": {"type": "string", "pattern": "\\S"},
     "tags": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "source": {
+      "type": "object", "required": ["source"], "additionalProperties": false,
+      "properties": {"source": {"type": "string", "minLength": 1}},
+      "description": "Package-relative path to a file containing just this section."
+    },
+    "messages": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/text"},
+      "description": "Use {name} for parameters and {{ or }} for literal braces."
+    },
+    "settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "fields": {"$ref": "#/$defs/fields"},
+        "commands": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/entry", "properties": {"runLabel": false, "tags": false}}
+        }
+      }
+    },
+    "app": {"$ref": "#/$defs/entry", "properties": {"group": false}},
     "entry": {
       "type": "object", "additionalProperties": false,
       "properties": {

@@ -835,12 +835,22 @@ fn cli_language_and_development_messages_follow_their_own_snapshots() {
             "{MANIFEST}\ndefaultLocale: en\nlocales: {{en: en.yaml, fr: fr.yaml, fr-CA: ca.yaml, it: it.yaml}}\n"
         ),
     );
-    write("en.yaml", "messages: {report: 'Read {value}', ok: Done}");
+    write(
+        "en.yaml",
+        "messages: [{source: common.en.yaml}, {source: inspect.en.yaml}]",
+    );
+    write("common.en.yaml", "ok: Done");
+    write("inspect.en.yaml", "report: 'Read {value}'");
     write(
         "fr.yaml",
         "name: Notes locales\napps: {inspect: {name: Examiner}}\nmessages: {report: 'Lire {value}'}",
     );
-    write("ca.yaml", "apps: {inspect: {name: Analyser}}");
+    fs::create_dir_all(root.join("locales/fr-CA")).unwrap();
+    write(
+        "ca.yaml",
+        "apps: {inspect: {source: locales/fr-CA/inspect.yaml}}",
+    );
+    write("locales/fr-CA/inspect.yaml", "name: Analyser");
     write("it.yaml", "name: Note");
     write(
         "options.mjs",
@@ -858,6 +868,7 @@ fn cli_language_and_development_messages_follow_their_own_snapshots() {
     dir.install();
     let package = store.get(ID).unwrap();
     assert!(package.root.join("it.yaml").is_file());
+    assert!(package.root.join("locales/fr-CA/inspect.yaml").is_file());
     assert_eq!(package.original()["apps"]["inspect"]["name"], "Inspect");
     let list = dir.json(&["list", "--json"], 0);
     assert_eq!(list[0]["package"], "Notes locales");

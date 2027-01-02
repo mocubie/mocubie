@@ -1,5 +1,5 @@
 //! Language resources are data. None of these checks execute an app or provider.
-use mocubie_manifest::{load, load_localized, options};
+use mocubie_manifest::{load, load_localized, load_with_resources, options};
 use serde_json::json;
 use std::{
     fs,
@@ -66,6 +66,138 @@ impl Package {
 impl Drop for Package {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn split_translations_match_inline_sections_and_track_all_files() {
+    let dir = Package::new();
+    dir.write(
+        "manifest.yaml",
+        format!(
+            "{BASE}  other: {{name: Other, entry: app.py}}
+{FILES}definitions: {{source: fields.yaml}}
+settings:
+  fields:
+    path: {{type: file, label: Path}}
+"
+        ),
+    );
+    dir.write("fields.yaml", "source: {type: file, label: Source}");
+    dir.write(
+        "app.yaml",
+        "name: Inspect\nentry: app.py\ninputs: {source: {ref: source}}",
+    );
+    dir.write(
+        "base.yaml",
+        r#"
+definitions: {source: {label: Fichier}}
+settings: {fields: {path: {label: Chemin}}}
+apps:
+  run: {name: Vérifier}
+  other: {name: Autre}
+"#,
+    );
+    let inline = load_localized(&dir.0, "fr").unwrap();
+    fs::create_dir(dir.0.join("fr")).unwrap();
+    dir.write(
+        "base.yaml",
+        r#"
+definitions: {source: fr/fields.yaml}
+settings: {source: fr/settings.yaml}
+apps:
+  run: {source: fr/run.json}
+  other: {name: Autre}
+"#,
+    );
+    dir.write("fr/fields.yaml", "source: {label: Fichier}");
+    dir.write("fr/settings.yaml", "fields: {path: {label: Chemin}}");
+    dir.write("fr/run.json", r#"{"name":"Vérifier"}"#);
+    let (original, files, _) = load_with_resources(&dir.0).unwrap();
+    for file in ["fr/fields.yaml", "fr/settings.yaml", "fr/run.json"] {
+        assert!(files.contains(std::path::Path::new(file)));
+    }
+    let split = load_localized(&dir.0, "fr").unwrap();
+    assert_eq!(original, inline.original);
+    assert_eq!(split.manifest, inline.manifest);
+    let regional = load_localized(&dir.0, "fr-CA").unwrap();
+    let app = &regional.manifest["apps"]["run"];
+    assert_eq!(app["name"], "Regional");
+    assert_eq!(app["inputs"]["source"]["label"], "Fichier");
+    assert_eq!(regional.manifest["apps"]["other"]["name"], "Autre");
+    assert_eq!(
+        regional.manifest["settings"]["fields"]["path"]["label"],
+        "Chemin"
+    );
+}
+
+#[test]
+fn translation_sources_are_scoped_and_validated_like_inline_text() {
+    let dir = Package::new();
+    dir.write("region.yaml", "apps: {run: {source: missing.yaml}}");
+    load_localized(&dir.0, "fr").unwrap();
+    assert!(load_localized(&dir.0, "fr-CA").is_err());
+    dir.reject(&["region.yaml", "/apps/run", "missing.yaml"]);
+    dir.write("region.yaml", "apps: {run: {source: ../outside.yaml}}");
+    dir.reject(&["region.yaml", "/apps/run", "package-relative"]);
+    dir.write(
+        "region.yaml",
+        "apps: {run: {source: run.yaml, name: Mixed}}",
+    );
+    dir.reject(&["region.yaml", "/apps/run", "name"]);
+    dir.write("region.yaml", "apps: {run: {source: run.yaml}}");
+    for (body, key) in [
+        ("source: more.yaml", "cannot forward"),
+        ("entry: unsafe.py", "entry"),
+        ("name: ' '", "name"),
+        ("inputs: {newField: {label: Text}}", "inputs"),
+        ("name: One\nname: Two", "invalid YAML"),
+    ] {
+        dir.write("run.yaml", body);
+        dir.reject(&["region.yaml", "/apps/run", "run.yaml", key]);
+    }
+}
+
+#[test]
+fn message_files_share_one_namespace_and_fall_back_per_id() {
+    let dir = Package::new();
+    dir.write(
+        "en.yaml",
+        "messages: [{source: common.yaml}, {source: run.yaml}]",
+    );
+    dir.write("common.yaml", "source: Source\nunchanged: Done");
+    dir.write("run.yaml", "read: 'Read {n} on {disk}'");
+    dir.write("base.yaml", "messages: {source: Fichier}");
+    dir.write("region.yaml", "messages: [{source: local.json}]");
+    dir.write("local.json", r#"{"read":"{disk} : {n}"}"#);
+    let (_, files, _) = load_with_resources(&dir.0).unwrap();
+    for file in ["common.yaml", "run.yaml", "local.json"] {
+        assert!(files.contains(std::path::Path::new(file)));
+    }
+    let view = load_localized(&dir.0, "fr-CA").unwrap();
+    assert_eq!(
+        view.messages,
+        json!({"read":"{disk} : {n}", "source":"Fichier", "unchanged":"Done"})
+    );
+    assert!(view.manifest.get("messages").is_none());
+
+    dir.write("run.yaml", "source: Duplicate");
+    dir.reject(&["en.yaml", "run.yaml", "common.yaml", "duplicate", "source"]);
+    dir.write("run.yaml", "read: 'Read {n} on {disk}'");
+    for (body, key) in [
+        (r#"{"read":"{disk}"}"#, "placeholder mismatch"),
+        (r#"{"unknown":"New"}"#, "unknown message key"),
+        (r#"{"bad-id":"New"}"#, "bad-id"),
+        (r#"{"read":" "}"#, "read"),
+        (r#"{"messages":{"read":"Nested"}}"#, "/messages/messages"),
+        ("[]", "expected a message map"),
+    ] {
+        dir.write("local.json", body);
+        dir.reject(&["region.yaml", "local.json", key]);
+    }
+    for invalid in ["[]", "[missing.yaml]", "[{source: run.yaml, extra: X}]"] {
+        dir.write("region.yaml", format!("messages: {invalid}"));
+        dir.reject(&["region.yaml", "/messages"]);
     }
 }
 
@@ -813,7 +945,7 @@ params:
     }
     for (bad, key) in [
         ("apps: {missing: {name: X}}", "missing"),
-        ("apps: {run: {source: app.yml}}", "source"),
+        ("apps: {run: {source: 42}}", "source"),
         ("programs: {probe: {setting: x}}", "programs"),
         ("name: X\nname: Y", "invalid YAML"),
         ("name: X\nid: BAD", "id"),

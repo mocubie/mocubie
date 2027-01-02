@@ -6,7 +6,10 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use super::Changes;
-use crate::{elements, entries};
+use crate::{
+    elements, entries,
+    loader::{Origins, location},
+};
 
 pub(super) struct Layout<'a> {
     original: &'a Value,
@@ -42,10 +45,16 @@ impl<'a> Layout<'a> {
         }
     }
 
-    pub(super) fn translate(&self, resource: &Value, out: &mut Value, render: bool) -> Result<()> {
+    pub(super) fn translate(
+        &self,
+        resource: &Value,
+        origins: &Origins,
+        out: &mut Value,
+        render: bool,
+    ) -> Result<()> {
         let mut changes = Changes::new();
-        self.collect(self.original, resource, "", &mut changes)?;
-        self.propagate(&mut changes)?;
+        self.collect(self.original, resource, "", origins, &mut changes)?;
+        self.propagate(&mut changes, origins)?;
         if render {
             replace(out, changes)?;
         }
@@ -59,6 +68,7 @@ impl<'a> Layout<'a> {
         declaration: &Value,
         resource: &Value,
         prefix: &str,
+        origins: &Origins,
         changes: &mut Changes,
     ) -> Result<()> {
         for (key, translated) in entries(resource) {
@@ -66,11 +76,12 @@ impl<'a> Layout<'a> {
                 continue;
             }
             let path = format!("{prefix}/{key}");
+            let at = || location(origins, &path);
             let original = declaration
                 .get(key)
-                .with_context(|| format!("{path}: no such declaration"))?;
+                .with_context(|| format!("{}: no such declaration", at()))?;
             if let Some(source) = self.inherited.get(&path) {
-                anyhow::bail!("{path}: translate inherited attribute at {source}");
+                anyhow::bail!("{}: translate inherited attribute at {source}", at());
             }
             if path == "/docs" {
                 for (id, translation) in entries(translated) {
@@ -91,7 +102,8 @@ impl<'a> Layout<'a> {
             {
                 ensure!(
                     original.get("provider").is_none(),
-                    "{path}: dynamic options cannot be translated statically"
+                    "{}: dynamic options cannot be translated statically",
+                    at()
                 );
                 // Section names may also be legal field IDs. Match only the
                 // lists on actual fields, after source and ref expansion.
@@ -102,23 +114,28 @@ impl<'a> Layout<'a> {
                 for (id, translation) in entries(translated) {
                     let row = by_id
                         .get(id.as_str())
-                        .with_context(|| format!("{path}/{id}: unknown ID"))?;
+                        .with_context(|| format!("{}/{id}: unknown ID", at()))?;
                     let (attribute, label) = if key == "filters" {
                         ("name", &translation["name"])
                     } else {
                         ("label", translation)
                     };
-                    ensure!(label.is_string(), "{path}/{id}: expected a display string");
+                    ensure!(
+                        label.is_string(),
+                        "{}/{id}: expected a display string",
+                        at()
+                    );
                     changes.insert(format!("{path}/{row}/{attribute}"), label.clone());
                 }
             } else if translated.is_object() {
-                self.collect(original, translated, &path, changes)?;
+                self.collect(original, translated, &path, origins, changes)?;
             } else {
                 // This covers a declared string or a complete replacement tag list.
                 ensure!(
                     original.is_string() && translated.is_string()
                         || key == "tags" && original.is_array() && translated.is_array(),
-                    "{path}: invalid display value"
+                    "{}: invalid display value",
+                    at()
                 );
                 changes.insert(path, translated.clone());
             }
@@ -126,7 +143,7 @@ impl<'a> Layout<'a> {
         Ok(())
     }
 
-    fn propagate(&self, changes: &mut Changes) -> Result<()> {
+    fn propagate(&self, changes: &mut Changes, origins: &Origins) -> Result<()> {
         let mut inherited = Vec::new();
         for (path, text) in changes.iter() {
             let Some(definition) = path.strip_prefix("/definitions/") else {
@@ -151,7 +168,11 @@ impl<'a> Layout<'a> {
             for path in members {
                 if let Some(name) = changes.get(path) {
                     if let Some((prev, value)) = selected {
-                        ensure!(value == name, "{path}: group title conflicts with {prev}");
+                        ensure!(
+                            value == name,
+                            "{}: group title conflicts with {prev}",
+                            location(origins, path)
+                        );
                     } else {
                         selected = Some((path, name));
                     }

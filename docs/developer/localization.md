@@ -2,7 +2,7 @@
 
 [Developer guide](README.md) · [Locale schema](../../schemas/v1/locale.schema.json) · [Manifest reference](../reference/manifest.md)
 
-Keep default display text in the manifest and its source files. Add one language file per translation. If scripts call `ctx.t`, supply a default language file containing only `messages`. A package with no script messages can omit that file.
+Keep default display text in the manifest and its source files. Register one entry file per language. It can contain translations directly or [split them across files](#split-a-language-file). If scripts call `ctx.t`, supply a default language file containing only `messages`. A package with no script messages can omit that file.
 
 ## Declare languages
 
@@ -73,6 +73,45 @@ messages:
 ```
 
 The user can see **Grey** while the script still receives `"#808080"`. A language file changes presentation only. Keep default values, resource paths, behavior, field IDs and submitted values in their original declarations.
+
+## Split a language file
+
+Keep `manifest.yaml` unchanged. You can replace any `apps.<id>` translation, the whole `definitions` section or the whole `settings` section with a `source` reference. Other apps can stay inline. This example moves just the `organize` translation out of `locales/en-GB.yaml`.
+
+```yaml
+apps:
+  organize: { source: locales/en-GB/apps/organize.yaml }
+```
+
+Move the translated fields to `locales/en-GB/apps/organize.yaml`. The file starts directly with the app's translated attributes.
+
+```yaml
+name: Organise notes
+inputs:
+  source:
+    filters:
+      notes: { name: Text documents }
+```
+
+Paths start at the package root. A reference contains only `source`. A section file cannot forward to another file. Each language can use its own file layout. The host checks the same display paths and applies the same fallback rules after loading the files. Older hosts that lack `source` in `mocubie schema locale` require inline translations.
+
+### Split script messages
+
+For any language, including the default, you can replace the inline `messages` map with a nonempty list of files.
+
+```yaml
+messages:
+  - { source: locales/en-GB/messages/common.yaml }
+  - { source: locales/en-GB/messages/organize.yaml }
+```
+
+Each file contains a flat map of message IDs to strings. For example, `organize.yaml` can contain the following line.
+
+```yaml
+working: "Organising {count} notes"
+```
+
+Message IDs must be unique across files in the same language. Scripts still use `ctx.t("working", ...)`. In an inline map, `messages.source` is a message ID, so use the list form even for a single external file.
 
 ## Match the declaration
 

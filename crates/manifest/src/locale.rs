@@ -12,7 +12,10 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use crate::{entries, loader::Loader};
+use crate::{
+    entries,
+    loader::{Loader, Origins, location},
+};
 use display::Layout;
 
 #[derive(Clone, Debug)]
@@ -68,12 +71,39 @@ static SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
     jsonschema::validator_for(&schema).expect("embedded locale schema must compile")
 });
 
-fn read(loader: &Loader, name: &str) -> Result<Value> {
-    let content = loader.read(name)?;
-    if let Err(err) = SCHEMA.validate(&content) {
-        bail!("{}: {}", err.instance_path, err.masked());
+fn validate_schema(content: &Value, origins: &Origins) -> Result<()> {
+    if let Err(err) = SCHEMA.validate(content) {
+        let mut pointer = err.instance_path.to_string();
+        // propertyNames reports the whole map. Its keys may come from different files.
+        if let jsonschema::error::ValidationErrorKind::PropertyNames { error } = &err.kind
+            && let Some(key) = error.instance.as_str()
+        {
+            pointer.push('/');
+            pointer.push_str(key);
+        }
+        bail!("{}: {}", location(origins, &pointer), err.masked());
     }
-    Ok(content)
+    Ok(())
+}
+
+fn read(loader: &Loader, name: &str, is_default: bool) -> Result<(Value, Origins)> {
+    let mut content = loader.read(name)?;
+    // Check source objects before expansion so siblings cannot be discarded.
+    validate_schema(&content, &Origins::new())?;
+    if is_default {
+        ensure!(
+            content.get("messages").is_some() && entries(&content).count() == 1,
+            "default language file must contain only messages"
+        );
+    }
+    let mut origins = loader.expand_sections(&mut content)?;
+    if let Some(files) = content["messages"].as_array() {
+        content["messages"] = messages::load_files(loader, files, &mut origins)?;
+    }
+    if !origins.is_empty() {
+        validate_schema(&content, &origins)?;
+    }
+    Ok((content, origins))
 }
 
 pub(crate) fn resolve(
@@ -106,13 +136,9 @@ pub(crate) fn resolve(
     let mut templates = HashMap::new();
     if let Some(name) = files.get(&default) {
         let validate = || -> Result<_> {
-            let mut resource = read(loader, name)?;
-            ensure!(
-                resource.get("messages").is_some() && entries(&resource).count() == 1,
-                "default language file must contain only messages"
-            );
+            let (mut resource, origins) = read(loader, name, true)?;
             let messages = resource["messages"].take();
-            let templates = messages::templates(&messages)?;
+            let templates = messages::templates(&messages, &origins)?;
             Ok((messages, templates))
         };
         (messages, templates) = validate().with_context(|| name.to_string())?;
@@ -133,20 +159,20 @@ pub(crate) fn resolve(
             continue;
         };
         let mut translate = || -> Result<()> {
-            let resource = read(loader, name)?;
+            let (resource, origins) = read(loader, name, false)?;
             if let Some(translated) = resource.get("messages") {
                 ensure!(
                     files.contains_key(&default),
                     "messages require a default language file"
                 );
-                messages::validate(translated, &templates)?;
+                messages::validate(translated, &templates, &origins)?;
                 if requested.is_some() {
                     for (key, text) in entries(translated) {
                         messages[key] = text.clone();
                     }
                 }
             }
-            layout.translate(&resource, &mut manifest, requested.is_some())
+            layout.translate(&resource, &origins, &mut manifest, requested.is_some())
         };
         translate().with_context(|| name.to_string())?;
     }

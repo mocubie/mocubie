@@ -218,6 +218,12 @@ fn invalid_rules_and_missing_resources_do_not_publish_an_archive() -> Result<()>
     let root = base.0.as_path();
     put(
         root,
+        "locales/fr.yaml",
+        "name: Paquet\napps: {run: {source: locales/fr/run.yaml}}",
+    )?;
+    put(root, "locales/fr/run.yaml", "name: Tester")?;
+    put(
+        root,
         "requirements.txt",
         "# Required on the Python convention",
     )?;
@@ -228,6 +234,7 @@ fn invalid_rules_and_missing_resources_do_not_publish_an_archive() -> Result<()>
         "app.yaml",
         "data/options.json",
         "locales/fr.yaml",
+        "locales/fr/run.yaml",
         "main.py",
         "requirements.txt",
         "[invalid",

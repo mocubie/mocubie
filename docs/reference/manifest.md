@@ -31,7 +31,7 @@ Version ranges accept a full exact version, a caret range or whitespace-separate
 | `programs` | [External programs](../developer/runtime.md#external-programs) keyed by executable name. Each supports `label`, `setting`, `siblingOf` and `optional`. The optional, nonblank `label` defaults to the program ID in the UI |
 | `settings` | Shared `fields` and maintenance `commands` |
 | `definitions` | Map of reusable typed field declarations |
-| `defaultLocale`, `locales` | Original language tag and mapping of language tags to resource files. Declaring `locales` requires `defaultLocale` |
+| `defaultLocale`, `locales` | Original language tag and mapping of language tags to entry files. Each file can [split translations by app or section](../developer/localization.md#split-a-language-file). Declaring `locales` requires `defaultLocale` |
 | `docs` | Ordered array of local Markdown documents. Each requires `title` and `path` and may include `id` and `locale` |
 
 See [runtime and configuration](../developer/runtime.md) for dependency selection rules and [language resources](../developer/localization.md) for localized document lookup.
