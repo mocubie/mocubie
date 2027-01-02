@@ -4234,7 +4234,7 @@ dependencies = [
 
 [[package]]
 name = "mocubie"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -4247,7 +4247,7 @@ dependencies = [
 
 [[package]]
 name = "mocubie-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dirs 6.0.0",
@@ -4275,7 +4275,7 @@ dependencies = [
 
 [[package]]
 name = "mocubie-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "gpui-kit",
@@ -4298,7 +4298,7 @@ dependencies = [
 
 [[package]]
 name = "mocubie-manifest"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "jsonschema",
@@ -4312,7 +4312,7 @@ dependencies = [
 
 [[package]]
 name = "mocubie-runner"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dunce",
