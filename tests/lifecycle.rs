@@ -155,7 +155,7 @@ fn developer_commands_report_this_build_and_its_embedded_schemas() {
     assert_eq!(info["hostApi"], mocubie_core::manifest::HOST_API_VERSION);
     assert_eq!(info["manifest"], 1);
     assert_eq!(info["desktop"], cfg!(feature = "desktop"));
-    for feature in ["batch", "lifecycle", "skip"] {
+    for feature in ["batch", "lifecycle", "skip", "autocomplete"] {
         assert!(
             info["capabilities"]
                 .as_array()
@@ -1033,6 +1033,75 @@ fn static_ids_label_only_and_presets_are_revalidated_by_value() {
     let next = dir.json(&["pack", "source", "--json"], 0);
     dir.json(&["upgrade", next["path"].as_str().unwrap(), "--json"], 0);
     assert_eq!(dir.json(&args, 2)["error"]["field"], "params.rate");
+}
+
+#[test]
+fn autocomplete_queries_suggestions_and_validates_custom_and_saved_values() {
+    let dir = Library::new();
+    let store = dir.store();
+    if store.detected("node").is_err() {
+        return;
+    }
+    fs::write(
+        dir.source().join("inspect.yaml"),
+        r#"
+name: Inspect
+entry: app.mjs
+inputs:
+  text: {type: string, required: true}
+params:
+  model:
+    type: string
+    control: autocomplete
+    allowCustom: true
+    pattern: '^[a-z]+$'
+    options: {provider: models.mjs, dependsOn: [inputs.text], autoSelect: first}
+  strict:
+    type: string
+    control: autocomplete
+    options: {provider: options.mjs, dependsOn: [inputs.text]}
+outputs:
+  result: {type: string}
+"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.source().join("models.mjs"),
+        r#"export function main(ctx) {
+    if (ctx.inputs.text === "offline") throw Error("No suggestions");
+    return [{value: ctx.inputs.text, label: "Model"}];
+}"#,
+    )
+    .unwrap();
+    dir.install();
+    let query = |text, code| dir.json(&["options", APP, "model", "--text", text, "--json"], code);
+    assert_eq!(query("auto", 0), json!([{"value":"auto","label":"Model"}]));
+    assert_eq!(query("offline", 2)["error"]["code"], "invalid_request");
+    assert_eq!(query("123", 2)["error"]["code"], "invalid_request");
+    let run = |text, flags: &[&str], code| {
+        let mut args = vec!["run", APP, "--text", text, "--json"];
+        args.extend(flags);
+        let result = dir.json(&args, code);
+        if code != 0 {
+            return result["error"]["field"].clone();
+        }
+        let output: Value =
+            serde_json::from_str(result["outputs"]["result"].as_str().unwrap()).unwrap();
+        output[1]["model"].clone()
+    };
+    assert_eq!(run("auto", &[], 0), "auto");
+    assert_eq!(run("offline", &["--model", "local"], 0), "local");
+    assert_eq!(run("auto", &["--model", "123"], 2), "params.model");
+    assert_eq!(run("auto", &["--strict", "other"], 2), "params.strict");
+    store
+        .save_preset(
+            &store.get(ID).unwrap(),
+            "inspect",
+            "local",
+            &json!({"model":"custom"}),
+        )
+        .unwrap();
+    assert_eq!(run("offline", &["--preset", "local"], 0), "custom");
 }
 
 #[test]

@@ -171,7 +171,9 @@ fn validate(field: &Value, value: &Value, output: bool, check_paths: bool) -> Re
     let choices = field["options"].as_array();
     let validate_one = |value: &Value| {
         scalar(field, value, output, check_paths)?;
-        if let Some(choices) = choices {
+        if field["allowCustom"] != true
+            && let Some(choices) = choices
+        {
             ensure!(
                 choices.iter().any(|choice| choice["value"] == *value),
                 "value is not an available option"
@@ -416,11 +418,24 @@ pub(crate) fn check_field(field: &Value) -> Result<()> {
                     && !has(&["options"])
             }
             "radio" => !multiple && has(&["options"]),
+            "autocomplete" => kind == "string" && !multiple && has(&["options"]),
             "json" => matches!(kind, "json" | "array" | "object" | "table"),
             _ => false,
         };
         ensure!(valid, "control {control} does not apply to this field");
     }
+    ensure!(
+        !has(&["searchable"]) || (has(&["options"]) && !has(&["control"])),
+        "searchable requires options without a control override"
+    );
+    ensure!(
+        !has(&["allowCustom"]) || field["control"] == "autocomplete",
+        "allowCustom requires control: autocomplete"
+    );
+    ensure!(
+        field["allowCustom"] != true || field["options"]["hideIfSingle"] != true,
+        "hideIfSingle cannot hide a field that allows custom values"
+    );
     if let Some(pattern) = field["pattern"].as_str() {
         Regex::new(pattern).context("invalid pattern")?;
     }

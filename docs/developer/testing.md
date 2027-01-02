@@ -46,7 +46,8 @@ For larger apps, test pure business functions with the runtime's test runner, th
 | Case | What to verify |
 | --- | --- |
 | Invalid input | Required, inactive, missing and out-of-range values fail before the entry starts |
-| Dynamic fields | Changing the source invalidates stale choices. Empty choices and provider failures have a clear recovery path |
+| Dynamic fields | Changing the source refreshes the choices. Empty lists and provider failures have a clear recovery path |
+| Autocomplete | Selecting a translated suggestion submits its value. Test an unlisted string with and without `allowCustom`, then check that length and pattern constraints still apply |
 | Dependencies | Missing optional groups identify the required component. An app that does not need the group still works |
 | Existing results | Repeat one file with a complete result and check `status: "skipped"`, exit code 0, cleanup and unchanged files. Test missing parts, disabled skipping and batch item counts. Confirm no extra service calls or writes on a skip. |
 | Batch | One bad item among good items yields the intended result, counters and exit code. Test a single file, an ordered list, a recursive folder and stale retries. Check setup and teardown run once, outputs stay scoped to each item and skipped files cause no writes |

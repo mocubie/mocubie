@@ -132,7 +132,7 @@ A field needs a `type` or a `ref`. Use `label`, `description`, `placeholder`, `g
 - `multiple: true` collects a list of values of the stated type. Table columns reject `multiple: true`, including values inherited through `ref`. To list several files, use a standalone file output with `multiple: true` or return one table row/column per file. `minItems`, `maxItems` and `uniqueItems` apply to repeated fields, arrays and tables. Repeated option selections must be unique.
 - `secret: true` requires a single string and forbids `default`, `const`, `options` and `derive`. Never put secrets in outputs. `remember: false` excludes an app parameter from presets and desktop memory.
 - **Save input and output paths** lets users include populated file and directory fields from `inputs` and `params` in a named preset, including mixed and multiple selections and `mode: save` destinations. Fields with `remember: false` or `secret: true` are excluded. Automatic desktop memory only saves non-path parameters.
-- `control` accepts `multiline` for a single string, `radio` for a single choice, `tags` for repeated strings or a string array without options, and `json` for structured data.
+- `control` accepts `multiline` for a single string, `radio` for a single choice, [`autocomplete`](#options-and-providers) for a single string with options, `tags` for repeated strings or a string array without options, and `json` for structured data.
 - `mode: save` permits a new path for a single file or directory in a form. Output paths must already exist when published. Use either `extensions: [txt, md]` or `filters: [{id: notes, name: Notes, extensions: [txt, md]}]` for files. Omit leading dots, wildcards and separators. Matching ignores case.
 - `help: {doc: guide, anchor: section}` is available to top-level form fields. Use a document ID without an anchor to open the start.
 
@@ -166,7 +166,17 @@ outputs:
 
 Static `options` is an ordered list of `{id, value, label?}` records, inline or read from `options: {source: choices.yaml}`. IDs and typed values must each be unique. An omitted label displays the value as text. Scripts receive the value.
 
-Dynamic `options` has `provider` and optionally `dependsOn`. For single choices it also supports `autoSelect: first` and `hideIfSingle: true`. A dynamic provider returns ordered `{value, label}` records. Both keys are required and no ID is accepted. `derive` takes `provider` and optional `dependsOn` and returns a subset of `visible`, `min`, `max` and `default`. See [forms and helpers](../developer/forms.md).
+In `inputs` and `params`, dynamic `options` has `provider` and optionally `dependsOn`. For single choices it also supports `autoSelect: first` and `hideIfSingle: true`. A dynamic provider returns ordered `{value, label}` records. Both keys are required and no ID is accepted. Use static choices in `settings.fields`. A `derive` helper takes `provider` and optional `dependsOn` and returns a subset of `visible`, `min`, `max` and `default`. See [forms and helpers](../developer/forms.md).
+
+Hosts that list `autocomplete` in `mocubie info --json` support these field attributes alongside `options`.
+
+| Attribute | Behavior |
+| --- | --- |
+| `searchable` | Show (`true`) or hide (`false`) the search box in an ordinary dropdown. By default it appears for all multi-select dropdowns and for single-select dropdowns with more than six choices. Omit this attribute with `radio` or `autocomplete` |
+| `control: autocomplete` | For a single `string` with static or dynamic options. Typing filters the suggestions locally by label or value. Selecting a suggestion submits its `value`. By default, the submitted value must match an option |
+| `allowCustom` | Only for `autocomplete`. Set to `true` to accept strings outside the list, even when it is empty. All other constraints still apply. Custom values and `hideIfSingle: true` are incompatible |
+
+With `allowCustom: true`, the host skips the options provider during submission unless it needs `autoSelect: first` to supply a missing value. An explicit `mocubie options` query still runs the provider and checks its result. The provider receives its declared dependencies. Typing in the autocomplete field does not send it a search query.
 
 ## Conditions
 

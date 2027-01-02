@@ -301,6 +301,7 @@ impl Task<'_> {
             let wanted = target == Query::Options(id);
             let dynamic = field["options"].get("provider").is_some();
             let select_first = field["options"]["autoSelect"] == "first";
+            let provided = supplied.or_else(|| self.preset[section].get(id));
             if let Some(env) = env {
                 if field["derive"].is_object() {
                     let derived = self.provider(env, &field["derive"])?;
@@ -349,7 +350,11 @@ impl Task<'_> {
                         continue;
                     }
                 }
-                if dynamic {
+                // Custom values don't depend on a suggestion service being available.
+                // Still query explicit option requests and missing automatic defaults.
+                let needs_first =
+                    select_first && provided.is_none() && field.get("default").is_none();
+                if dynamic && (wanted || field["allowCustom"] != true || needs_first) {
                     let choices = self.provider(env, &field["options"])?;
                     manifest::validate_provider_options(&field, &choices)
                         .with_context(|| FieldPath(path.clone()))?;
@@ -363,8 +368,7 @@ impl Task<'_> {
             if wanted && env.is_some() {
                 return manifest::options(&field).map(Value::Array);
             }
-            let saved = self.preset[section].get(id);
-            let mut value = supplied.or(saved).or_else(|| field.get("default")).cloned();
+            let mut value = provided.or_else(|| field.get("default")).cloned();
             if value.is_none() && select_first && env.is_some() {
                 value = field["options"].get(0).map(|c| c["value"].clone());
             }

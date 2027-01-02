@@ -53,6 +53,7 @@ on a failed build, driver error, timeout, failed assertion or abnormal exit.
 | [FilePicker](cases/FilePicker.json) | Open the mixed source menu, hover over the folder option, dismiss with Escape and check that the items disappear. |
 | [FileIcons](cases/FileIcons.json) | Check a mixed list of subtitles, video, an image and a folder named like a video. Reorder two rows and inspect the full paths on hover. |
 | [PathConditions](cases/PathConditions.json) | Switch a mixed input between a file, a directory and a missing path. Check type, extension and dependent fields after rapid edits. |
+| [Autocomplete](cases/Autocomplete.json) | Reject an unknown language, complete a label by keyboard, enter a custom model and search a two-item dropdown. Check the fields revealed by each value. |
 | [Presets](cases/Presets.json) | Preserve a single folder path or restore the ordered file and folder list and output directory from a preset. Replace a preset and reset parameters. |
 | [Shortcuts](cases/macos/Shortcuts.json) | On macOS open Settings with `⌘,`, go back with ⌘[, open Task center with ⌘Y and close its window with ⌘W. |
 | [MenuBar](cases/macos/MenuBar.json) | Check the macOS menu titles, window list, Help, Services and shortcuts in English, switch to Simplified Chinese and switch back. Test library search and About. |

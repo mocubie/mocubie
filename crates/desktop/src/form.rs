@@ -2,6 +2,7 @@ use super::*;
 use component::InteractiveElementExt as _;
 use results::Results;
 
+mod autocomplete;
 mod conditions;
 mod configuration;
 mod dependencies;
@@ -14,6 +15,7 @@ mod path_dialog;
 mod path_menu;
 mod presets;
 mod scroll;
+use autocomplete::Autocomplete;
 use configuration::Configuration;
 const SETTINGS: &str = ":settings";
 
@@ -321,6 +323,7 @@ enum Control {
     Edit(Entity<InputState>),
     Multi(Entity<TextareaState>),
     Pick(Picker),
+    Autocomplete(Autocomplete),
     Files(Vec<String>),
 }
 
@@ -510,6 +513,12 @@ fn locate_button(ix: usize, path: PathBuf) -> Button {
         })
 }
 
+fn picker_searchable(spec: &Value, count: usize) -> bool {
+    spec["searchable"]
+        .as_bool()
+        .unwrap_or(count > 6 || spec["multiple"] == true)
+}
+
 fn picker(
     options: Vec<Value>,
     spec: &Value,
@@ -519,7 +528,7 @@ fn picker(
 ) -> Picker {
     let (items, indices) = picker_items(&options, spec, val);
     let multiple = spec["multiple"] == true;
-    let search = items.len() > 6 || multiple;
+    let search = picker_searchable(spec, items.len());
     let choices = Choices::from(items);
     let pick = cx.new(|cx| {
         // Selecting in the constructor also paints a keyboard cursor on the
@@ -580,7 +589,11 @@ impl Field {
         let control = if spec["options"].is_object() || spec["options"].is_array() {
             let options = manifest::options(spec).unwrap_or_default();
             choices = options.iter().map(|o| o["value"].clone()).collect();
-            Control::Pick(picker(options, spec, value, w, cx))
+            if spec["control"] == "autocomplete" {
+                Control::Autocomplete(Autocomplete::new(spec, value, options, w, cx))
+            } else {
+                Control::Pick(picker(options, spec, value, w, cx))
+            }
         } else if spec["type"] == "boolean" && spec["multiple"] != true {
             Control::Toggle(value == true)
         } else if manifest::is_path_field(spec) && spec["multiple"] == true {
@@ -688,6 +701,16 @@ impl Field {
                 && self.derive.is_none())
             .then(|| t("A value is required").into());
         };
+        if self.spec["control"] == "autocomplete"
+            && self.spec["allowCustom"] != true
+            && self
+                .provider
+                .as_ref()
+                .is_some_and(|p| !p.loading && p.error.is_none() && p.query.is_some())
+            && !self.choices.contains(v)
+        {
+            return Some(t("value is not an available option").into());
+        }
         let (spec, value) = self.validation_input(v);
         let result = if self.section == "settings" {
             manifest::validate_value(&spec, &value, false)
@@ -758,6 +781,9 @@ impl Field {
                 }
             }
             Control::Edit(i) => parse_input(spec, i.read(cx).value().as_ref()),
+            Control::Autocomplete(editor) => {
+                parse_input(spec, editor.input.read(cx).value().as_ref())
+            }
             Control::Multi(i) => parse_input(spec, i.read(cx).value().as_ref()),
         }
     }
@@ -1001,6 +1027,16 @@ impl Form {
             match &field.control {
                 Control::Edit(input) => input.update(cx, |i, cx| i.set_placeholder(hint, w, cx)),
                 Control::Multi(input) => input.update(cx, |i, cx| i.set_placeholder(hint, w, cx)),
+                Control::Autocomplete(editor) => {
+                    editor.input.update(cx, |i, cx| {
+                        i.set_placeholder(Autocomplete::hint(spec), w, cx)
+                    });
+                    if let Some(provider) = &mut field.provider {
+                        provider.refresh = true;
+                    } else {
+                        editor.set_items(manifest::options(spec).unwrap_or_default(), w, cx);
+                    }
+                }
                 Control::Pick(_) => {
                     if let Some(provider) = &mut field.provider {
                         provider.refresh = true;
@@ -1308,6 +1344,7 @@ impl Form {
                 };
                 let relabel = same_inputs && provider.count > 0;
                 if !derive
+                    && !matches!(field.control, Control::Autocomplete(_))
                     && !same_inputs
                     && let Some(old) = provider.query.as_ref()
                 {
@@ -1343,8 +1380,12 @@ impl Form {
                     field.stale = None;
                     field.issue = None;
                     field.choices.clear();
-                    field.control =
-                        Control::Pick(picker(Vec::new(), &field.spec, &Value::Null, w, cx));
+                    if let Control::Autocomplete(editor) = &field.control {
+                        editor.set_items(Vec::new(), w, cx);
+                    } else {
+                        field.control =
+                            Control::Pick(picker(Vec::new(), &field.spec, &Value::Null, w, cx));
+                    }
                 }
                 if !visible
                     || deps
@@ -1441,6 +1482,23 @@ impl Form {
                             Ok(Value::Array(items)) => {
                                 p.count = items.len();
                                 f.choices = items.iter().map(|o| o["value"].clone()).collect();
+                                if let Control::Autocomplete(editor) = &f.control {
+                                    // An asynchronous reply must not replace an in-progress edit.
+                                    if f.spec["options"]["autoSelect"] == "first"
+                                        && editor.input.read(cx).value().is_empty()
+                                        && let Some(first) = f.choices.first()
+                                    {
+                                        editor
+                                            .input
+                                            .update(cx, |i, cx| i.set_value(text(first), w, cx));
+                                    }
+                                    editor.set_items(items, w, cx);
+                                    let displayed = f.value(cx);
+                                    f.issue =
+                                        f.validate(displayed.as_ref()).map(|e| (displayed, e));
+                                    cx.notify();
+                                    return;
+                                }
                                 let saved = if relabel {
                                     current.unwrap_or_default()
                                 } else {
@@ -2381,6 +2439,15 @@ impl Form {
                 }
             }
             Control::Multi(input) => row = row.child(ui::text_area(input, w, cx).h(px(108.))),
+            Control::Autocomplete(editor) => {
+                row = row.child(
+                    div()
+                        .id(("editor", ix))
+                        .min_w_0()
+                        .flex_1()
+                        .child(editor.render(w, cx)),
+                );
+            }
             Control::Pick(p) => {
                 if let Some(provider) = &field.provider
                     && provider.count == 0
@@ -3342,6 +3409,18 @@ mod tests {
         assert_eq!(y(380., 50.), px(-120.));
     }
     use serde_json::{Value, json};
+    #[test]
+    fn picker_search_overrides_preserve_automatic_defaults() {
+        assert!(!super::picker_searchable(&json!({}), 6));
+        assert!(super::picker_searchable(&json!({}), 7));
+        assert!(super::picker_searchable(&json!({"multiple":true}), 2));
+        assert!(super::picker_searchable(&json!({"searchable":true}), 2));
+        assert!(!super::picker_searchable(
+            &json!({"searchable":false,"multiple":true}),
+            20
+        ));
+    }
+
     fn test_field(spec: Value) -> Field {
         Field {
             id: "field".into(),
@@ -3356,6 +3435,26 @@ mod tests {
             issue: None,
             stale: None,
         }
+    }
+
+    #[test]
+    fn autocomplete_checks_the_latest_provider_values_before_submission() {
+        let mut f = test_field(json!({
+            "type": "string", "control": "autocomplete", "minLength": 2,
+            "options": {"provider":"languages.py"}
+        }));
+        f.provider = Some(super::Provider {
+            query: Some(json!([true, []])),
+            ..Default::default()
+        });
+        f.choices = vec![json!("fr")];
+        assert_eq!(f.validate(Some(&json!("fr"))), None);
+        assert!(f.validate(Some(&json!("French"))).is_some());
+        f.choices.clear();
+        assert!(f.validate(Some(&json!("fr"))).is_some());
+        f.spec["allowCustom"] = json!(true);
+        assert_eq!(f.validate(Some(&json!("fr"))), None);
+        assert!(f.validate(Some(&json!("f"))).is_some());
     }
 
     #[test]

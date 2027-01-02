@@ -17,7 +17,7 @@ Set `MOCUBIE_HOME` in the calling shell to choose an isolated library. Use the s
 | `mocubie` | Open the desktop library |
 | `mocubie --help` | Print a command synopsis |
 | `mocubie --version` | Print the program version |
-| `mocubie info --json` | Read `version`, `hostApi`, numeric `manifest`, `desktop` and the `capabilities` list. Check for `batch` and `lifecycle` when developing file-based apps and `skip` for single-call skipping |
+| `mocubie info --json` | Read `version`, `hostApi`, numeric `manifest`, `desktop` and the `capabilities` list. Check for `batch` and `lifecycle` when developing file-based apps, `skip` for single-call skipping and `autocomplete` for [searchable dropdowns and autocomplete](manifest.md#options-and-providers) |
 | `mocubie doctor --json` | Inspect runtime availability, language, log location, platform, architecture and storage configuration |
 | `mocubie schema [NAME]` | Print a JSON Schema. Choose `manifest` (default), `app`, `definitions`, `settings`, `locale` or `options` |
 
@@ -82,6 +82,8 @@ mocubie run APP [--dev DIR] [FIELDS] [--preset NAME] [--prepare | --dry-run] [--
 - `--dry-run` checks the request, available dependencies, programs, providers and validation scripts. It skips the main entry, queue and run history. It can still execute package code. Success includes `dryRun: true`, `runId: null`, groups and the GPU decision. Do not combine with `--prepare` or `--jsonl`.
 
 ### Submit fields
+
+For a choice, pass the option's `value`. The `id` identifies a translation and the `label` is display text. An autocomplete field with `allowCustom: true` also accepts a string outside the list returned by `options`.
 
 Choose one of these approaches. File paths in requests resolve from the caller's working directory.
 

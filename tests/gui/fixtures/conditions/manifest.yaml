@@ -31,3 +31,36 @@ apps:
         type: boolean
         label: Preserve structure
         when: { field: params.recursive, equals: true }
+  suggest:
+    name: Translation options
+    entry: inspect_source.py
+    params:
+      language:
+        type: string
+        label: Target language
+        control: autocomplete
+        required: true
+        options:
+          - { id: english, value: en, label: English }
+          - { id: french, value: fr, label: French }
+      model:
+        type: string
+        label: Translation model
+        control: autocomplete
+        allowCustom: true
+        when: { field: params.language, equals: fr }
+        options:
+          - { id: small, value: local-small }
+          - { id: large, value: local-large }
+      format:
+        type: string
+        label: Output format
+        searchable: true
+        when: { field: params.model, equals: local-v2 }
+        options:
+          - { id: plain, value: txt, label: Plain text }
+          - { id: structured, value: json, label: Structured }
+      indent:
+        type: boolean
+        label: Indent JSON
+        when: { field: params.format, equals: json }

@@ -25,6 +25,8 @@ Some apps offer **Skip existing results** for both single files and batches. Eac
 
 Some fields appear only after you select a source or change an option. Wait for the available choices and limits to refresh. Expand **Advanced settings** for additional controls. If a warning appears beside a field title, hover over it to see what to fix.
 
+If a dropdown has a search box, type there to narrow the list. In an autocomplete field, type directly in the field or press **↓** to see suggestions. Choose a suggestion or, if the app accepts custom values, enter your own text.
+
 By default, inputs and save destinations appear on the right and other parameters on the left. During a run, expand **Inputs and destination** to check the paths you submitted. Some apps group all fields on the left to give results more room on the right. In either layout, drag the right edge of the parameter panel to change its width.
 
 By default, Mocubie remembers eligible parameters once a run passes validation and restores them in new windows. Automatic saving excludes input and output paths. Closing the form without submitting a run leaves the remembered values unchanged.

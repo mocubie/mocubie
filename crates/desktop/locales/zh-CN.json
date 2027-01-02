@@ -490,6 +490,8 @@
   "Select all": "全选",
   "Selected": "已选择",
   "Search options": "搜索选项",
+  "Type or press ↓ for suggestions": "输入文字或按 ↓ 查看建议",
+  "value is not an available option": "请从候选项中选择有效值",
   "A value is required": "请填写此项",
   "File actions": "文件操作",
   "Copy path": "复制路径",

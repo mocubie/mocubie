@@ -423,13 +423,27 @@ impl Loader<'_> {
                     .with_context(|| format!("{key}.provider"))?;
             }
         }
+        if field["control"] == "autocomplete" || field.get("searchable").is_some() {
+            ensure!(
+                !matches!(role, FieldUse::Output | FieldUse::Nested),
+                "autocomplete and searchable require a top-level form field"
+            );
+            ensure!(
+                role != FieldUse::Setting || field["options"].get("provider").is_none(),
+                "autocomplete and searchable require static options in package settings"
+            );
+        }
+        let child_role = match role {
+            FieldUse::Input | FieldUse::Param | FieldUse::Setting => FieldUse::Nested,
+            _ => role,
+        };
         for key in ["columns", "properties"] {
             if let Some(fields) = field.get_mut(key) {
-                self.fields(fields, defs, &format!("{pointer}/{key}"), role)?;
+                self.fields(fields, defs, &format!("{pointer}/{key}"), child_role)?;
             }
         }
         if let Some(item) = field.get_mut("items") {
-            self.field(item, defs, &format!("{pointer}/items"), role)
+            self.field(item, defs, &format!("{pointer}/items"), child_role)
                 .context("items")?;
         }
         if !matches!(role, FieldUse::Output | FieldUse::Definition) {
@@ -460,5 +474,6 @@ enum FieldUse {
     Setting,
     Input,
     Param,
+    Nested,
     Output,
 }

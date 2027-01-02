@@ -264,7 +264,9 @@
         "pattern": {"type": "string"},
         "default": {},
         "const": {},
-        "control": {"enum": ["multiline", "radio", "tags", "json"]},
+        "control": {"enum": ["multiline", "radio", "tags", "json", "autocomplete"], "description": "Autocomplete requires a single string with options. Selecting a suggestion submits its value."},
+        "allowCustom": {"type": "boolean", "default": false, "description": "For autocomplete only. Accept strings outside the suggestions while enforcing the field's other constraints."},
+        "searchable": {"type": "boolean", "description": "Show or hide search on a regular option selector. Defaults to enabled for multiple selection or more than six choices."},
         "clickAction": {
           "enum": ["reveal", "open"], "default": "reveal",
           "description": "Primary click for file and directory outputs, including each item in a list and links in output tables. Reveal the item in the file manager (default) or open it with the system default app."

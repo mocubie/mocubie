@@ -4,7 +4,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
-use mocubie_manifest::{load, matches, options};
+use mocubie_manifest::{load, matches, options, validate_draft, validate_value};
 use serde_json::json;
 
 const PACKAGE: &str = r#"
@@ -339,6 +339,85 @@ fn static_option_sources_and_inline_lists_obey_the_same_rules() {
             json!({"id":"X","value":"001","label":"001"})
         ]
     );
+}
+
+#[test]
+fn autocomplete_relaxes_only_membership_and_keeps_option_values_typed() {
+    let dir = Package::new();
+    dir.file(
+        "manifest.yaml",
+        &format!(
+            "{PACKAGE}
+definitions:
+  model: {{type: string, pattern: '^[a-z]+$', maxLength: 6, options: {{source: choices.json}}}}
+settings:
+  fields:
+    engine: {{ref: model, control: autocomplete, allowCustom: true, default: custom}}
+"
+        ),
+    );
+    dir.file(
+        "choices.json",
+        r#"[{"id":"local","label":"Local model","value":"local"}]"#,
+    );
+    dir.app(
+        r#"
+inputs:
+  strict: {ref: model, control: autocomplete}
+params:
+  custom: {ref: model, control: autocomplete, allowCustom: true}
+  search: {ref: model, searchable: true}
+  multi: {ref: model, multiple: true, searchable: false}
+  empty: {type: string, control: autocomplete, options: [], allowCustom: true}
+"#,
+    );
+    let view = load(&dir.0).unwrap();
+    let app = &view["apps"]["convert"];
+    let params = &app["params"];
+    for field in [&app["inputs"]["strict"], &params["search"]] {
+        assert!(validate_value(field, &json!("local"), false).is_ok());
+        assert!(validate_value(field, &json!("other"), false).is_err());
+    }
+    assert!(validate_value(&params["multi"], &json!(["other"]), false).is_err());
+    for field in [&params["custom"], &params["empty"]] {
+        assert!(validate_draft(field, &json!("other")).is_ok());
+        assert!(validate_value(field, &json!("other"), false).is_ok());
+    }
+    for value in [json!("123"), json!("toolong"), json!(42), json!(["local"])] {
+        assert!(validate_value(&params["custom"], &value, false).is_err());
+    }
+    dir.file("choices.json", r#"[{"id":"broken","value":123}]"#);
+    dir.reject("invalid option");
+}
+
+#[test]
+fn invalid_autocomplete_and_search_settings_fail_on_load() {
+    let dir = Package::new();
+    for spec in [
+        "type: string, control: autocomplete",
+        "type: integer, options: [], control: autocomplete",
+        "type: string, options: [], control: autocomplete, multiple: true",
+        "type: string, options: [], control: autocomplete, default: other",
+        "type: string, options: [], control: autocomplete, allowCustom: 1",
+        "type: string, options: [], allowCustom: true",
+        "type: string, control: autocomplete, allowCustom: true, options: {provider: run.py, hideIfSingle: true}",
+        "type: string, searchable: true",
+        "type: string, options: [], searchable: 'true'",
+        "type: string, options: [], searchable: false, control: autocomplete",
+        "type: string, options: [], searchable: true, control: radio",
+        "type: array, items: {type: string, options: [], control: autocomplete}",
+    ] {
+        dir.app(&format!("params:\n  choice: {{{spec}}}"));
+        dir.reject("apps/convert.yaml");
+    }
+    dir.app("outputs: {choice: {type: string, control: autocomplete, options: []}}");
+    dir.reject("top-level form field");
+    dir.app("");
+    dir.file(
+        "manifest.yaml",
+        &format!("{PACKAGE}settings:\n  fields:\n    x: {{type: string, options: {{provider: run.py}}, control: autocomplete}}"),
+    );
+    dir.reject("static options");
 }
 
 #[test]

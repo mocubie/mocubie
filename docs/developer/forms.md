@@ -36,6 +36,30 @@ A request passes `wrapped`, the actual value. The ID `wrap` identifies its trans
 
 Omit inactive fields in CLI requests. Explicitly submitting `width` when `layout` is `original` fails validation. More complex conditions can combine `all`, `any` and `not`. See [condition operators](../reference/manifest.md#conditions).
 
+## Search and autocomplete
+
+For a dropdown with a fixed set of valid choices, add `searchable: true` beside `options` to show a search box even for a short list. Use `searchable: false` to hide it. Neither setting changes which values the app accepts.
+
+Use `control: autocomplete` when users should type directly into a single string field. For example, a model selector can suggest common models and accept a local model ID.
+
+```yaml
+params:
+  model:
+    type: string
+    label: Model
+    control: autocomplete
+    allowCustom: true
+    required: true
+    minLength: 1
+    options:
+      - { id: fast, value: text-small, label: Fast }
+      - { id: detailed, value: text-large, label: Detailed }
+```
+
+Selecting **Fast** gives the script `ctx.params["model"] == "text-small"`. Typing `local-v2` passes that string unchanged. Use `--model text-small` or `--model local-v2` on the CLI. Omit `allowCustom` to require a listed value.
+
+For a list that changes with another field, replace the inline choices with `options: {provider: src/list_models.py, dependsOn: [params.service]}` and declare `params.service`. The desktop refreshes the list when the service changes and filters the loaded suggestions locally as the user types. See [options and providers](../reference/manifest.md#options-and-providers) for compatibility and validation rules.
+
 ## Files and folders
 
 ```yaml
@@ -144,4 +168,4 @@ Expect positions 0, 1 and 2, then `outputs.excerpt` equal to `beta gamma`. Addin
 
 The host resolves dependencies in order. An option or derivation helper receives only declared field dependencies in its field maps. A helper can be queried before unrelated required fields have been entered. Avoid side effects, network charges and writing output files from queries. Recheck important assumptions in the entry when a source can change between form editing and execution.
 
-For single-choice providers, `autoSelect: first` supplies the first option when no stronger value is present. `hideIfSingle` controls display. An empty list cannot satisfy a required selection. In a workflow where a selector only applies to some files, use `when` or derived visibility to omit that field for other files. Neither automatic selection nor hiding a single choice applies to multiple selections.
+For single-choice providers, `autoSelect: first` supplies the first option when no stronger value is present. `hideIfSingle` controls display. An empty list cannot satisfy a required selection unless the field accepts custom values. In a workflow where a selector only applies to some files, use `when` or derived visibility to omit that field for other files. Neither automatic selection nor hiding a single choice applies to multiple selections.

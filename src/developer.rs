@@ -8,7 +8,7 @@ pub fn info() -> Value {
     json!({
         "version":env!("CARGO_PKG_VERSION"), "hostApi": manifest::HOST_API_VERSION,
         "manifest":1, "desktop":cfg!(feature="desktop"),
-        "capabilities":["dev","dry-run","strict","schema","init","doctor","logs","history","cancel","batch","lifecycle","skip"]
+        "capabilities":["dev","dry-run","strict","schema","init","doctor","logs","history","cancel","batch","lifecycle","skip","autocomplete"]
     })
 }
 
